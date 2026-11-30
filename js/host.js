@@ -46,6 +46,8 @@ window.rHost=async function(el){
   ({overview:renderOverview,detail:renderDetail,import:renderImport,rooms:renderRooms})[hostTab]();
 };
 window.hostGo=function(t){hostTab=t;rHost(document.getElementById('mainBody'))};
+// 页面上的按钮/下拉框要改这个文件里的变量，必须通过这个函数（直接写 hostDetailRoom=... 改的是全局变量，不生效）
+window.hostSet=function(k,v,tab){if(k==='week')hostWeek=v;else if(k==='detail')hostDetailRoom=v;else if(k==='edit')hostEditRoom=v;hostGo(tab)};
 
 /* ---------- 总览排名 ---------- */
 function weekList(){return [...new Set(hostWeeks.map(w=>w.week_key))].sort().reverse()}
@@ -56,7 +58,7 @@ function renderOverview(){
   const rows=rankRows(hostWeeks.filter(w=>w.week_key===hostWeek).map(w=>({w,room:hostRooms.find(r=>r.id===w.room_id),c:calc(w)})).filter(x=>x.room));
   let h=`<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
     <label style="font-size:.85rem;font-weight:600">周 Week</label>
-    <select onchange="hostWeek=this.value;hostGo('overview')" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">${weeks.map(w=>`<option value="${w}"${w===hostWeek?' selected':''}>${w}${w===weeks[0]?'（最新 latest）':''}</option>`).join('')}</select>
+    <select onchange="hostSet('week',this.value,'overview')" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">${weeks.map(w=>`<option value="${w}"${w===hostWeek?' selected':''}>${w}${w===weeks[0]?'（最新 latest）':''}</option>`).join('')}</select>
     <button class="btn btn-pri btn-sm" style="width:auto;margin-left:auto" onclick="hostPrint()">🖨️ 打印 Print</button></div>
   <div id="hostPrint" class="card host-print">
     <div class="host-print-title">🎥 主播周表现 Host Weekly Performance <span>${esc(hostWeek)}</span></div>
@@ -68,7 +70,7 @@ function renderOverview(){
   rows.forEach((x,i)=>{
     if(!x.c.full&&!sepDone){sepDone=true;h+=`<tr class="host-sep"><td colspan="12">⏱️ 以下直播不满 ${HOST_MIN_HOURS} 小时 · Below: under ${HOST_MIN_HOURS} hours</td></tr>`}
     h+=`<tr${x.c.full?'':' class="host-under"'}><td>${i+1}</td>
-      <td><a class="host-link" onclick="hostDetailRoom='${x.room.id}';hostGo('detail')">${esc(roomName(x.room))}</a></td>
+      <td><a class="host-link" onclick="hostSet('detail','${x.room.id}','detail')">${esc(roomName(x.room))}</a></td>
       <td>${esc(x.room.room_num||'')}</td><td>${esc(x.room.account||'')}</td>
       <td class="num">₱${fmtP(x.c.net)}</td><td class="num${x.c.full?'':' host-bad'}">${x.c.hrs.toFixed(1)}</td>
       <td class="num"><b>₱${fmtP(x.c.gmvH)}</b></td><td class="num">${x.w.followers}</td>
@@ -95,7 +97,7 @@ function renderDetail(){
   if(!opts.some(r=>r.id===hostDetailRoom))hostDetailRoom=opts[0].id;
   const room=hostRooms.find(r=>r.id===hostDetailRoom);
   const hist=hostWeeks.filter(w=>w.room_id===hostDetailRoom).sort((a,b)=>a.week_key<b.week_key?-1:1);
-  let h=`<div class="card"><select onchange="hostDetailRoom=this.value;hostGo('detail')" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;min-width:260px">${opts.map(r=>`<option value="${r.id}"${r.id===hostDetailRoom?' selected':''}>${esc(roomName(r))} ${r.room_num?'('+esc(r.room_num)+')':''}</option>`).join('')}</select></div>`;
+  let h=`<div class="card"><select onchange="hostSet('detail',this.value,'detail')" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;min-width:260px">${opts.map(r=>`<option value="${r.id}"${r.id===hostDetailRoom?' selected':''}>${esc(roomName(r))} ${r.room_num?'('+esc(r.room_num)+')':''}</option>`).join('')}</select></div>`;
   if(!hist.length){box.innerHTML=h+'<div class="card" style="text-align:center;color:var(--text3)">暂无数据 · No data yet</div>';return}
   const cur=hist[hist.length-1],prev=hist.length>1?hist[hist.length-2]:null,c=calc(cur);
   const kpi=(v,l,bad)=>`<div class="host-kpi"><div class="v${bad?' host-bad':''}">${v}</div><div class="l">${l}</div></div>`;
@@ -237,10 +239,10 @@ function renderRooms(){
     <div class="form-row"><div class="fg"><label>主播 Host *</label><input id="hrHost" value="${esc(e?.host_name||'')}" placeholder="RYAN"></div>
       <div class="fg"><label>房间号 Room#</label><input id="hrNum" value="${esc(e?.room_num||'')}" placeholder="tkshop#4"></div>
       <div class="fg"><label>店铺账号 Account</label><input id="hrAcct" value="${esc(e?.account||'')}" placeholder="smarttools831"></div></div>
-    <div style="display:flex;gap:8px"><button class="btn btn-pri" style="width:auto" onclick="hostSaveRoom()">💾 ${e?'保存 Save':'添加 Add'}</button>${e?`<button class="btn btn-ghost" style="width:auto" onclick="hostEditRoom=null;hostGo('rooms')">取消 Cancel</button>`:''}</div></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-pri" style="width:auto" onclick="hostSaveRoom()">💾 ${e?'保存 Save':'添加 Add'}</button>${e?`<button class="btn btn-ghost" style="width:auto" onclick="hostSet('edit',null,'rooms')">取消 Cancel</button>`:''}</div></div>
   <div class="card"><table class="host-tbl"><thead><tr><th>#</th><th>主播 Host</th><th>房间号 Room#</th><th>店铺账号 Account</th><th>已导入周数 Weeks</th><th></th></tr></thead><tbody>
     ${hostRooms.filter(r=>r.is_active).map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.host_name||'')}</b></td><td>${esc(r.room_num||'')}</td><td>${esc(r.account||'')}</td><td>${hostWeeks.filter(w=>w.room_id===r.id).length}</td>
-      <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="hostEditRoom='${r.id}';hostGo('rooms')">✏️</button> <button class="btn btn-ghost btn-sm" style="width:auto" onclick="hostDelRoom('${r.id}')">🗑️</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3)">还没有直播间 · No rooms yet</td></tr>'}
+      <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="hostSet('edit','${r.id}','rooms')">✏️</button> <button class="btn btn-ghost btn-sm" style="width:auto" onclick="hostDelRoom('${r.id}')">🗑️</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3)">还没有直播间 · No rooms yet</td></tr>'}
   </tbody></table><div class="hm-sub" style="margin-top:8px">主播换人时，直接编辑主播名即可，历史数据保留在这个直播间下 · When the host changes, just edit the name; history stays with the room</div></div>`;
 }
 window.hostSaveRoom=async function(){
