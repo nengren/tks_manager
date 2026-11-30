@@ -139,6 +139,9 @@ text-align:center;cursor:pointer;transition:all .15s}
 .lino-moved{opacity:.55}.lino-movetag{font-size:.72rem;font-weight:700;color:var(--pri)}.lino-unlist{opacity:.5}
 .page-loading{display:flex;align-items:center;gap:10px;color:var(--text3);padding:40px 8px;font-size:.9rem}.page-loading span{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--pri);border-radius:50%;animation:pgspin .8s linear infinite}@keyframes pgspin{to{transform:rotate(360deg)}}
 .host-tbl{width:100%;border-collapse:collapse;font-size:.85rem}.host-tbl th{text-align:left;font-size:.72rem;color:var(--text2);border-bottom:2px solid var(--border);padding:8px 8px;font-weight:700}.host-tbl th small{font-weight:600;color:var(--text3)}.host-tbl td{padding:9px 8px;border-bottom:1px solid #f1f5f9}.host-tbl .num{text-align:right}
+.exp-cat-title{font-size:.75rem;font-weight:700;color:var(--text2);margin:8px 0 4px}.exp-cat{display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 120px 44px 60px minmax(170px,auto);align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.86rem}.exp-cat:hover{background:#f8fafc}.exp-cat.on{background:var(--pri-l);box-shadow:inset 3px 0 0 var(--pri)}
+.exp-cat-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.exp-cat-bar{height:10px;background:#f1f5f9;border-radius:5px;overflow:hidden}.exp-cat-bar span{display:block;height:100%;opacity:.75;border-radius:5px}.exp-cat-amt{text-align:right}.exp-cat-pct,.exp-cat-n{color:var(--text3);font-size:.78rem;text-align:right}.exp-cat-ok{width:auto!important;justify-self:end}.exp-cat-more{color:var(--pri);font-size:.82rem;cursor:pointer;padding:6px 10px;font-weight:600}
+@media(max-width:760px){.exp-cat{grid-template-columns:1fr 90px 50px;}.exp-cat-bar,.exp-cat-pct{display:none}.exp-cat-ok{grid-column:1/-1;justify-self:start}}
 .host-bad{color:var(--bad)!important;font-weight:700}.host-good{color:#059669!important;font-weight:700}.host-diag{padding:8px 0;border-bottom:1px dashed var(--border);font-size:.88rem;line-height:1.7}.host-diag:last-child{border-bottom:none}.host-under td{background:#fafafa}.host-sep td{background:#fff7ed;color:#9a3412;font-weight:700;font-size:.78rem;padding:6px 8px}.host-link{color:var(--pri);font-weight:700;cursor:pointer}
 .host-print-title{font-size:1.15rem;font-weight:800;margin-bottom:4px}.host-print-title span{font-size:.9rem;color:var(--text2);font-weight:600;margin-left:8px}.host-rule{font-size:.75rem;color:var(--text3);margin-bottom:10px}
 .host-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.host-kpi{background:#f8fafc;border-radius:10px;padding:12px}.host-kpi .v{font-size:1.25rem;font-weight:800}.host-kpi .l{font-size:.72rem;color:var(--text3)}.host-chart{height:260px}
@@ -347,7 +350,7 @@ function loadScriptOnce(src){
   return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no(new Error('load '+src));document.head.appendChild(el)});
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
-const APP_VER='2026-11-30-v77';
+const APP_VER='2026-11-30-v78';
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
@@ -969,6 +972,7 @@ async function rExpenses(el){
       <div><div class="sub-label">净额（收入-支出） Net</div><div style="font-size:1.3rem;font-weight:700;color:${sumIncome-sumExpense>=0?'var(--ok)':'var(--bad)'}">${(sumIncome-sumExpense>=0?'+':'')+(sumIncome-sumExpense).toFixed(2)}</div></div>
       ${isAdmin?`<button class="btn btn-pri btn-sm" onclick="bulkApproveSelected()">✅ 批量审核选中 Approve selected (<span id="expSelCount">0</span>)</button>`:''}
     </div>`;
+    h+=expCatSummaryHtml(rows,isAdmin);
   }
 
   h+='<div class="card" style="overflow-x:auto"><table class="sheet-table"><thead><tr>'+
@@ -984,7 +988,7 @@ async function rExpenses(el){
     expRowsCache={};
     for(const r of rows){
       expRowsCache[r.id]=r;
-      h+=`<tr class="${r.approved?'exp-approved':''}">
+      h+=`<tr class="${r.approved?'exp-approved':''}" data-ci="${expCatIdx(r)}">
         ${isAdmin?`<td><input type="checkbox" class="exp-row-check" data-id="${r.id}" data-approved="${r.approved}" onchange="updateExpSelCount()"></td>`:''}
         <td>${r.expense_date}</td>
         <td>${esc(r.category_name||'—')}</td>
@@ -1002,9 +1006,65 @@ async function rExpenses(el){
   }
   h+='</tbody></table></div>';
   el.innerHTML=h;
+  expCatPick(null);
+}
+/* ---- 按类别汇总：总数和明细中间一层，点一类只看这一类；有待审的可以整类审核 ---- */
+let expCatKeys=[],expCatGroups={},expCatSel=null,expCatMore=false;
+const expCatKey=r=>r.category_name||'（无类别 No category）';
+function expCatIdx(r){return expCatKeys.indexOf(expCatKey(r))}
+function expCatSummaryHtml(rows,isAdmin){
+  expCatGroups={};
+  for(const r of rows){const k=expCatKey(r);const g=expCatGroups[k]||(expCatGroups[k]={k,exp:0,inc:0,n:0,pend:[],pendAmt:0});
+    g.exp+=Number(r.expense)||0;g.inc+=Number(r.income)||0;g.n++;if(!r.approved){g.pend.push(r.id);g.pendAmt+=(Number(r.expense)||0)+(Number(r.income)||0)}}
+  expCatKeys=Object.keys(expCatGroups);
+  if(expCatSel!=null&&!expCatGroups[expCatSel])expCatSel=null;
+  const block=(title,list,field,color)=>{
+    if(!list.length)return '';
+    const tot=list.reduce((a,g)=>a+g[field],0),max=list[0][field]||1,SHOW=6;
+    const line=g=>{const ci=expCatKeys.indexOf(g.k);
+      return `<div class="exp-cat${expCatSel===g.k?' on':''}" data-ci="${ci}" onclick="expCatPick(${ci})">
+        <span class="exp-cat-name">${esc(g.k)}</span>
+        <span class="exp-cat-bar"><span style="width:${(g[field]/max*100).toFixed(1)}%;background:${color}"></span></span>
+        <b class="exp-cat-amt" style="color:${color}">₱${g[field].toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</b>
+        <span class="exp-cat-pct">${tot?(g[field]/tot*100).toFixed(0):0}%</span><span class="exp-cat-n">${g.n} 笔</span>
+        ${isAdmin&&g.pend.length?`<button class="btn btn-ghost btn-sm exp-cat-ok" style="color:var(--ok);border-color:#6ee7b7" onclick="event.stopPropagation();expApproveCat(${ci})">✅ 这类全部审核 Approve all (${g.pend.length})</button>`:'<span class="exp-cat-ok"></span>'}</div>`};
+    const top=list.slice(0,SHOW),rest=list.slice(SHOW),restAmt=rest.reduce((a,g)=>a+g[field],0);
+    return `<div class="exp-cat-title">${title}</div>${top.map(line).join('')}
+      ${rest.length?(expCatMore||rest.some(g=>g.k===expCatSel)?rest.map(line).join('')+`<div class="exp-cat-more" onclick="expCatMore=false;expCatRedraw()">▴ 收起 Collapse</div>`:`<div class="exp-cat-more" onclick="expCatMore=true;expCatRedraw()">▾ 其他 ${rest.length} 类 More（₱${restAmt.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}）</div>`):''}`;
+  };
+  const G=Object.values(expCatGroups);
+  const exp=G.filter(g=>g.exp>0).sort((a,b)=>b.exp-a.exp),inc=G.filter(g=>g.inc>0).sort((a,b)=>b.inc-a.inc);
+  if(!exp.length&&!inc.length)return '';
+  return `<div class="card" id="expCatBox">${expCatInner(exp,inc,block)}</div>`;
+}
+function expCatInner(exp,inc,block){
+  return `<div class="hm-sub" style="margin-bottom:6px">📊 按类别汇总 By Category · 点一类只看这一类的明细，再点一次看全部 · Click a category to show only its rows, click again for all</div>
+    ${block('支出 Expense',exp,'exp','var(--bad)')}${inc.length?block('收入 Income',inc,'inc','var(--ok)'):''}`;
+}
+function expCatRedraw(){const box=document.getElementById('expCatBox');if(!box)return;
+  const isAdmin=isTop();const rows=Object.values(expRowsCache);const tmp=document.createElement('div');tmp.innerHTML=expCatSummaryHtml(rows,isAdmin);
+  box.innerHTML=tmp.firstElementChild?tmp.firstElementChild.innerHTML:'';expCatPick(expCatSel==null?null:expCatKeys.indexOf(expCatSel),true)}
+function expCatPick(ci,keep){
+  if(ci!=null&&!keep)expCatSel=(expCatSel===expCatKeys[ci])?null:expCatKeys[ci];
+  const sel=expCatSel==null?null:String(expCatKeys.indexOf(expCatSel));
+  document.querySelectorAll('.sheet-table tbody tr[data-ci]').forEach(tr=>{tr.style.display=sel==null||tr.dataset.ci===sel?'':'none'});
+  document.querySelectorAll('.exp-cat').forEach(d=>d.classList.toggle('on',sel!=null&&d.dataset.ci===sel));
+  // 切换类别时清掉勾选，避免勾到看不见的行
+  document.querySelectorAll('.exp-row-check').forEach(cb=>{if(cb.closest('tr').style.display==='none')cb.checked=false});
+  const all=document.getElementById('selAllExp');if(all)all.checked=false;updateExpSelCount();
+}
+async function expApproveCat(ci){
+  const g=expCatGroups[expCatKeys[ci]];if(!g||!g.pend.length)return;
+  if(!confirm(`确定审核「${g.k}」这类的 ${g.pend.length} 笔待审，共 ₱${g.pendAmt.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}？\nApprove ${g.pend.length} pending item(s) in this category?`))return;
+  toast('⏳ 审核中 Approving...');
+  const res=await Promise.all(g.pend.map(id=>sb.rpc('tks_approve_expense',{p_user_id:U.id,p_id:id,p_approved:true}).catch(()=>null)));
+  const bad=res.filter(r=>r==null).length;
+  toast(bad?`⚠️ ${g.pend.length-bad} 条成功，${bad} 条失败 failed`:`✅ 已审核 Approved ${g.pend.length} 条 items`);
+  rExpenses(document.getElementById('mainBody'));
 }
 function toggleSelectAllExp(checked){
-  document.querySelectorAll('.exp-row-check').forEach(cb=>cb.checked=checked);
+  // 只勾当前看得见的行（选了某个类别时，不会勾到其他类别）
+  document.querySelectorAll('.exp-row-check').forEach(cb=>cb.checked=checked&&cb.closest('tr').style.display!=='none');
   updateExpSelCount();
 }
 function updateExpSelCount(){
