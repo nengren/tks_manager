@@ -188,48 +188,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .modal-box{background:#fff;border-radius:16px;padding:32px 28px;width:480px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .modal-box h2{font-size:1.2rem;margin-bottom:6px}
 .modal-sub{font-size:.82rem;color:var(--text2);margin-bottom:20px}
-.modal-todo-list{max-height:300px;overflow-y:auto}
-.modal-todo-item{padding:10px 14px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:#fafbfc}
-.modal-todo-item .mt-title{font-size:.88rem;font-weight:600}
-.modal-todo-item .mt-meta{font-size:.72rem;color:var(--text3);margin-top:3px}
+.todo-new{display:inline-block;background:var(--bad);color:#fff;font-size:.68rem;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:middle}
 .modal-actions{display:flex;gap:10px;margin-top:20px;justify-content:flex-end}
-/* Chat */
-.chat-wrap{display:flex;height:calc(100vh - 56px);margin:-28px -36px;overflow:hidden}
-.chat-list{width:250px;border-right:1px solid var(--border);background:#fff;display:flex;flex-direction:column;flex-shrink:0}
-.chat-list-header{padding:14px 16px;border-bottom:1px solid var(--border);font-weight:700;font-size:.92rem}
-.chat-list-body{flex:1;overflow-y:auto}
-.chat-conv{padding:10px 16px;cursor:pointer;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;transition:background .1s}
-.chat-conv:hover{background:#f8fafc}
-.chat-conv.active{background:var(--pri-l)}
-.chat-conv-info{flex:1;min-width:0}
-.chat-conv-name{font-size:.82rem;font-weight:600}
-.chat-conv-preview{font-size:.7rem;color:var(--text3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chat-unread{background:var(--bad);color:#fff;border-radius:10px;font-size:.6rem;font-weight:700;padding:2px 7px;min-width:18px;text-align:center;flex-shrink:0;margin-left:8px}
-.chat-main{flex:1;display:flex;flex-direction:column;background:var(--bg)}
-.chat-main-header{padding:12px 20px;background:#fff;border-bottom:1px solid var(--border);font-weight:600;font-size:.88rem;flex-shrink:0}
-.chat-messages{flex:1;overflow-y:auto;padding:16px 20px}
-.chat-msg{margin-bottom:14px;max-width:70%;display:flex;flex-direction:column}
-.chat-msg.mine{margin-left:auto;align-items:flex-end}
-.chat-msg .cm-name{font-size:.68rem;color:var(--text2);margin-bottom:3px;font-weight:600}
-.chat-msg .cm-bubble{padding:10px 14px;border-radius:14px;font-size:.85rem;line-height:1.5;word-wrap:break-word}
-.chat-msg.other .cm-bubble{background:#fff;border:1px solid var(--border);border-top-left-radius:4px}
-.chat-msg.mine .cm-bubble{background:var(--pri);color:#fff;border-bottom-right-radius:4px}
-.chat-msg .cm-time{font-size:.6rem;color:var(--text3);margin-top:3px}
-.chat-msg .cm-del{font-size:.6rem;color:var(--text3);cursor:pointer;margin-left:6px;opacity:0;transition:opacity .15s}
-.chat-msg:hover .cm-del{opacity:1}
-.chat-msg .cm-del:hover{color:var(--bad)}
-.cm-deleted{font-style:italic;color:var(--text3)!important;background:#f8fafc!important;border:1px dashed var(--border)!important}
-.cm-deleted-admin{text-decoration:line-through;opacity:.6}
-.chat-input{padding:12px 16px;background:#fff;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0}
-.chat-input input{flex:1;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:.88rem;outline:none}
-.chat-input input:focus{border-color:var(--pri)}
-.chat-input button{padding:10px 20px;background:var(--pri);color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
-.chat-input button:hover{background:var(--pri-d)}
-.chat-img-btn{display:flex;align-items:center;justify-content:center;width:42px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:1.1rem;background:#fff;flex-shrink:0}.chat-img-btn:hover{border-color:var(--pri);background:var(--pri-l)}
-.chat-msg .cm-bubble.cm-bubble-img{width:fit-content;padding:4px;background:#fff!important;border:1px solid var(--border)}.cm-img{display:block;max-width:220px;max-height:220px;border-radius:10px;cursor:zoom-in}
-.chat-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--text3);font-size:.88rem;text-align:center}
-.chat-sec{padding:8px 16px;font-size:.66rem;font-weight:700;color:var(--text3);text-transform:uppercase;background:#fafbfc;border-bottom:1px solid #f1f5f9}
-.chat-date-sep{text-align:center;margin:16px 0 8px;font-size:.68rem;color:var(--text3)}
 @media(max-width:900px){
 .sidebar{width:200px}.main{padding:20px}
 .stats-row,.quick-actions{grid-template-columns:repeat(2,1fr)}
@@ -265,12 +225,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 </div>
 
 <div class="toast" id="toast"></div>
-<div id="reminderModal" class="modal-overlay hidden"></div>
 
 <script>
 const SB_URL='https://glohjxbpgqqzspytnbfm.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdsb2hqeGJwZ3FxenNweXRuYmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUwODkyODEsImV4cCI6MjA5MDY2NTI4MX0.DF10KD-ePvAoiZoEGpvai5w1HVQeUPYQIHuLa3YXCps';
-let U=null,stores=[],staffList=[],currentTab='home',chatBadgeAt=0,todoBadgeN=0,todoBadgeAt=0,todoReminderTimer=null,chatChannel='general',chatPollTimer=null,chatUnreadTotal=0,lastKnownUnread=0;
+let U=null,stores=[],staffList=[],currentTab='home',todoBadgeN=0,todoBadgeAt=0,todoCheckTimer=null;
 
 const sb={
   h:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY},
@@ -341,8 +300,8 @@ async function doLogin(){
 }
 function doLogout(){
   U=null;sessionStorage.removeItem('tks_u');
-  if(todoReminderTimer)clearInterval(todoReminderTimer);
-  stopChatPoll();
+  if(todoCheckTimer)clearInterval(todoCheckTimer);
+  todoBadgeN=0;setTitleBadge();
   document.getElementById('app').style.display='none';
   document.getElementById('loginPage').style.display='flex';
   document.getElementById('loginPass').value='';
@@ -356,14 +315,13 @@ async function initApp(){
   document.getElementById('sfName').textContent=U.display_name;
   document.getElementById('sfRole').textContent=U.role==='admin'?'管理员 Admin':(U.role==='S'?'总负责人 S':(U.role==='secretary'?'秘书 Secretary':'员工 Staff'));
   await loadData();buildNav();go('home');
-  checkTodoReminder();
-  todoReminderTimer=setInterval(checkTodoReminder,3*60*60*1000);
-  requestNotifPermission();
-  updateChatBadge();
-  // 未读红点：有实时推送时只做低频兜底检查（3分钟），推送不可用时每20秒；窗口在后台时不查
-  setInterval(async()=>{if(document.hidden||currentTab==='chat')return;const gap=rt.ok?180000:20000;if(Date.now()-chatBadgeAt<gap-500)return;chatBadgeAt=Date.now();if(await chatChanged())updateChatBadge()},20000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateChatBadge();if(currentTab==='chat')loadChatMessages()}});
-  rtStart();
+  // 待办未读红点：登录时查一次；之后只在菲律宾时间 8:00-20:00 每 30 分钟查一次（不用刷新页面）
+  updateTodoBadge();
+  if(todoCheckTimer)clearInterval(todoCheckTimer);
+  todoCheckTimer=setInterval(()=>{if(U&&todoWorkHours()&&Date.now()-todoBadgeAt>=TODO_CHECK_MS)updateTodoBadge()},60000);
+  if(!window._todoVisBound){window._todoVisBound=true;
+    // 电脑睡醒 / 切回这个网页时，在工作时间内马上补查一次
+    document.addEventListener('visibilitychange',()=>{if(U&&!document.hidden&&todoWorkHours()&&Date.now()-todoBadgeAt>60000)updateTodoBadge()})}
 }
 async function loadData(){
   const [st,sl]=await Promise.all([
@@ -374,43 +332,12 @@ async function loadData(){
   staffList=Array.isArray(sl)?sl:[];
 }
 
-/* ---- 实时推送（Supabase Realtime）：有新消息/撤回时服务器主动通知，代替每隔几秒拉一次 ---- */
-const rt={client:null,ok:false,timer:null};
+/* 按需加载脚本：同一个文件只加载一次 */
 function loadScriptOnce(src){
   return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no(new Error('load '+src));document.head.appendChild(el)});
 }
-async function rtStart(){
-  try{
-    await loadScriptOnce('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js');
-    rt.client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-    rt.client.channel('tks-messages')
-      .on('postgres_changes',{event:'*',schema:'public',table:'tks_messages'},()=>rtOnMessage())
-      .subscribe(status=>{rt.ok=(status==='SUBSCRIBED');console.log('[realtime]',status)});
-  }catch(e){rt.ok=false;console.warn('[realtime] 不可用，改用定时检查 fallback to polling',e)}
-}
-function rtOnMessage(){
-  // 短时间内多条消息合并成一次刷新
-  clearTimeout(rt.timer);
-  rt.timer=setTimeout(async()=>{
-    if(currentTab==='chat'&&!document.hidden){await loadChatMessages();refreshChatUnread()}
-    else updateChatBadge();
-  },400);
-}
-/* 轻量探测：只取最新一条消息和最新一次撤回的时间（两行，几百字节），没变化就不拉完整消息 */
-let chatProbeSig=null;
-async function chatChanged(){
-  try{
-    const [a,b]=await Promise.all([
-      sb.get('tks_messages','select=id&order=created_at.desc&limit=1'),
-      sb.get('tks_messages','select=deleted_at&deleted_at=not.is.null&order=deleted_at.desc&limit=1')
-    ]);
-    const sig=(a&&a[0]?a[0].id:'')+'|'+(b&&b[0]?b[0].deleted_at:'');
-    if(sig===chatProbeSig)return false;
-    chatProbeSig=sig;return true;
-  }catch(e){return true}
-}
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
-const APP_VER='2026-11-25-v72';
+const APP_VER='2026-11-30-v73';
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
@@ -421,34 +348,42 @@ function cached(key,ttl,fn){const c=_cache[key];if(c&&Date.now()-c.t<ttl)return 
 function isTop(){return U.role==='admin'||U.role==='S';}
 function myStores(){return isTop()?stores:stores.filter(s=>s.assigned_to===U.id)}
 
-/* ---- TODO REMINDER ---- */
-async function checkTodoReminder(){
-  try{
-    const all=await sb.get('tks_todos','status=in.(open,claimed,submitted,rejected)&order=created_at.asc');
-    if(!Array.isArray(all)||all.length===0)return;
-    const mine=all.filter(t=>t.assigned_to===U.id||(!t.assigned_to&&t.status==='open')||t.claimed_by===U.id||(t.status==='submitted'&&(t.created_by===U.id||isTop())));
-    if(mine.length===0)return;
-    showReminderModal(mine);
-  }catch(e){console.error('reminder error',e)}
+/* ---- 待办未读红点 TODO UNREAD ----
+   算"新消息"的三种情况（自己做的动作不算）：
+   1) 新建待办：指定了人 → 只有那个人；没指定 → 除创建人外所有人（有人认领后就不再提醒别人）
+   2) 员工提交了结果 → 提醒创建人去审核
+   3) 创建人退回 → 提醒做这件事的人重做
+   打开「待办」页面 = 全部已读（记在数据库 tks_todo_seen，换电脑也一样） */
+const TODO_CHECK_MS=30*60*1000,TODO_BASE_TITLE=document.title;
+function todoWorkHours(){const h=Number(new Date().toLocaleString('en-US',{timeZone:'Asia/Manila',hour:'numeric',hourCycle:'h23'}));return h>=8&&h<20}
+function setTitleBadge(){document.title=(todoBadgeN>0?'('+todoBadgeN+') ':'')+TODO_BASE_TITLE}
+// 这条待办对我来说最近一次"新消息"的时间；没有就返回 null
+function todoEventAt(t){
+  const me=U.id;let at=null;const mx=x=>{if(x&&(!at||x>at))at=x};
+  if(t.created_by!==me&&((t.assigned_to===me&&!['done','archived'].includes(t.status))||(!t.assigned_to&&t.status==='open')))mx(t.created_at);
+  if(t.status==='submitted'&&t.created_by===me&&t.claimed_by!==me)mx(t.submitted_at);
+  if(t.status==='rejected'&&(t.claimed_by||t.assigned_to)===me&&t.created_by!==me)mx(t.rejected_at);
+  return at;
 }
-function showReminderModal(todos){
-  const modal=document.getElementById('reminderModal');
-  modal.classList.remove('hidden');
-  const listHtml=todos.map(t=>`
-    <div class="modal-todo-item">
-      <div class="mt-title">${esc(t.title)}</div>
-      <div class="mt-meta">创建人 By: ${staffName(t.created_by)} &middot; ${t.assigned_to?'指定给 Assigned to '+staffName(t.assigned_to):'任何人可认领 Open to anyone'} &middot; ${timeAgo(t.created_at)}</div>
-      ${t.description?'<div style="font-size:.78rem;color:var(--text2);margin-top:4px">'+esc(t.description)+'</div>':''}
-    </div>`).join('');
-  modal.innerHTML=`<div class="modal-box">
-    <h2>📋 待办提醒 Todo Reminder</h2>
-    <div class="modal-sub">你有 <b>${todos.length}</b> 条待处理待办 &middot; You have <b>${todos.length}</b> pending todo(s)</div>
-    <div class="modal-todo-list">${listHtml}</div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="document.getElementById('reminderModal').classList.add('hidden')">稍后 Later</button>
-      <button class="btn btn-pri" style="width:auto" onclick="document.getElementById('reminderModal').classList.add('hidden');go('todos')">去处理 Go to Todos</button>
-    </div>
-  </div>`;
+async function todoGetSeen(){
+  const r=await sb.get('tks_todo_seen','user_id=eq.'+U.id);
+  if(!Array.isArray(r))throw new Error('seen');
+  return r[0]?r[0].seen_at:null;
+}
+async function todoSetSeen(at){return sb.upsertOn('tks_todo_seen','user_id',{user_id:U.id,seen_at:at})}
+async function updateTodoBadge(){
+  try{
+    todoBadgeAt=Date.now();
+    const [all,seen]=await Promise.all([sb.get('tks_todos','status=in.(open,claimed,submitted,rejected)&select=id,status,created_by,assigned_to,claimed_by,created_at,submitted_at,rejected_at'),todoGetSeen()]);
+    if(!Array.isArray(all))return;
+    const evs=all.map(todoEventAt).filter(Boolean);
+    if(!seen){ // 第一次用：以前的都算看过
+      const last=evs.sort((x,y)=>new Date(x)-new Date(y)).pop()||new Date().toISOString();await todoSetSeen(last);todoBadgeN=0;
+    }else{
+      const sd=new Date(seen);todoBadgeN=evs.filter(x=>new Date(x)>sd).length;
+    }
+    applyTodoBadge();
+  }catch(e){todoBadgeAt=0}
 }
 
 /* ---- NAV ---- */
@@ -461,7 +396,6 @@ function buildNav(){
     // 普通员工：白名单，只有这几个
     tabs=[
       {id:'home',icon:'🏠',label:'首页 Home'},
-      {id:'chat',icon:'💬',label:'聊天 Chat'},
       {id:'todos',icon:'📋',label:'待办 Todos'},
       {id:'score',icon:'📊',label:'分数与奖励 Scores & Rewards'},
       {id:'sop',icon:'📝',label:'客服模板 CS Templates'},
@@ -472,7 +406,6 @@ function buildNav(){
   }else{
     tabs=[
       {id:'home',icon:'🏠',label:'首页 Home'},
-      {id:'chat',icon:'💬',label:'聊天 Chat'},
       {id:'todos',icon:'📋',label:'待办 Todos'},
       {id:'score',icon:'📊',label:'分数与奖励 Scores & Rewards'},
       {id:'sop',icon:'📝',label:'客服模板 CS Templates'},
@@ -483,30 +416,20 @@ function buildNav(){
     if(topTier)tabs.push({id:'_sep'},{id:'stores',icon:'🏪',label:'店铺 Stores'},{id:'users',icon:'👥',label:'用户 Users'});
   }
   document.getElementById('sideNav').innerHTML=tabs.map(t=>t.id==='_sep'?'<div class="nav-sep"></div>':
-    `<button class="nav-item${t.id===currentTab?' active':''}" id="nav_${t.id}" onclick="go('${t.id}')"><span class="ni">${t.icon}</span>${t.label}${t.id==='chat'&&chatUnreadTotal>0?'<span class="nav-badge">'+chatUnreadTotal+'</span>':''}</button>`).join('');
+    `<button class="nav-item${t.id===currentTab?' active':''}" id="nav_${t.id}" onclick="go('${t.id}')"><span class="ni">${t.icon}</span>${t.label}</button>`).join('');
   applyTodoBadge();
-  if(Date.now()-todoBadgeAt>60000)updateTodoBadge(); // 切换标签页时最多每分钟查一次
 }
 function applyTodoBadge(){
   const nav=document.getElementById('nav_todos');if(!nav)return;
   const ex=nav.querySelector('.nav-badge');if(ex)ex.remove();
-  if(todoBadgeN>0)nav.insertAdjacentHTML('beforeend','<span class="nav-badge">'+todoBadgeN+'</span>');
-}
-async function updateTodoBadge(){
-  try{
-    todoBadgeAt=Date.now();
-    const all=await sb.get('tks_todos','status=in.(open,claimed,submitted,rejected)&order=created_at.asc');
-    if(!Array.isArray(all))return;
-    todoBadgeN=all.filter(t=>t.assigned_to===U.id||(!t.assigned_to&&t.status==='open')||t.claimed_by===U.id||(t.status==='submitted'&&(t.created_by===U.id||isTop()))).length;
-    applyTodoBadge();
-  }catch(e){todoBadgeAt=0}
+  if(todoBadgeN>0)nav.insertAdjacentHTML('beforeend','<span class="nav-badge" title="新消息 New">'+todoBadgeN+'</span>');
+  setTitleBadge();
 }
 function go(id){
-  if(currentTab==='chat'&&id!=='chat')stopChatPoll();
   currentTab=id;buildNav();
   const m=document.getElementById('mainBody');
   m.innerHTML='<div class="page-loading"><span></span>加载中 Loading...</div>';
-  const render={home:rHome,chat:rChat,todos:rTodos,score:rScoreHub,sop:rSOP,lino:rLino,host:rHostLazy,stores:rStores,users:rUsers,expenses:rExpenses};
+  const render={home:rHome,todos:rTodos,score:rScoreHub,sop:rSOP,lino:rLino,host:rHostLazy,stores:rStores,users:rUsers,expenses:rExpenses};
   if(render[id])render[id](m);
 }
 
@@ -594,7 +517,6 @@ async function rHome(el){
     const audit=scores.filter(s=>myIds.includes(s.store_id)&&s.audit_flagged_at&&!s.audit_image_url&&!s.audit_resolved);
     if(audit.length)actions.push({ic:'📸',zh:`${audit.length} 家店被抽中核查，请上传后台截图`,en:`${audit.length} store(s) picked for check — upload a screenshot`,go:"scoreHubTab='entry';go('score')"});
   }
-  if(chatUnreadTotal>0)actions.push({ic:'💬',zh:`${chatUnreadTotal} 条未读消息`,en:`${chatUnreadTotal} unread message(s)`,go:"go('chat')"});
   const allDone=!actions.length&&(!infoMine.length||infoMine.every(i=>i.today));
   if(allDone){
     h+=`<div class="card hm-done">🎉 <b>Lahat tapos na! 今天全部搞定！</b><div class="hm-sub" style="color:#065f46">All done for today. Salamat po! 谢谢你的努力</div></div>`;
@@ -756,7 +678,7 @@ function renderTodoCard(t,compact=false){
 
   return `<div class="todo-item status-${t.status}">
     <div class="todo-header">
-      <div class="todo-title">${esc(t.title)}</div>
+      <div class="todo-title">${todoNewIds.has(t.id)?'<span class="todo-new">🆕 新 New</span>':''}${esc(t.title)}</div>
       <span class="tbadge ${statusCls[t.status]||'tbadge-open'}">${statusLabel[t.status]||t.status}</span>
     </div>
     ${t.description?`<div class="todo-desc">${esc(t.description)}</div>`:''}
@@ -775,9 +697,17 @@ function renderTodoCard(t,compact=false){
   </div>`;
 }
 
+let todoNewIds=new Set();
 async function rTodos(el){
-  const all=await sb.get('tks_todos','order=created_at.desc&limit=300');
+  const [all,seen]=await Promise.all([sb.get('tks_todos','order=created_at.desc&limit=300'),todoGetSeen().catch(()=>undefined)]);
   const todos=Array.isArray(all)?all:[];
+  // 打开待办页 = 已读：记下哪些是新的（标 🆕），然后清掉红点
+  if(seen!==undefined){
+    const sd=seen?new Date(seen):null;todoNewIds=new Set();let last=seen;
+    todos.forEach(t=>{const at=todoEventAt(t);if(!at)return;if(sd&&new Date(at)>sd)todoNewIds.add(t.id);if(!last||new Date(at)>new Date(last))last=at});
+    if(last&&last!==seen)todoSetSeen(last).catch(()=>{});
+    todoBadgeN=0;todoBadgeAt=Date.now();applyTodoBadge();
+  }
 
   // Leaderboard
   const creatorMap={},workerMap={};
@@ -844,13 +774,13 @@ async function createTodo(){
       document.getElementById('tdTitle').value='';
       document.getElementById('tdDesc').value='';
       document.getElementById('tdAssign').value='';
-      updateTodoBadge();rTodos(document.getElementById('mainBody'));
+      rTodos(document.getElementById('mainBody'));
     }else toast('❌ 创建失败 Create failed: '+(r.message||JSON.stringify(r)));
   }catch(e){toast('❌ 网络错误 Network error')}
 }
 async function claimTodo(id){
   try{await sb.patch('tks_todos',{id},{claimed_by:U.id,claimed_at:new Date().toISOString(),status:'claimed'});
-    toast('✅ 已认领 Claimed!');updateTodoBadge();rTodos(document.getElementById('mainBody'));}
+    toast('✅ 已认领 Claimed!');rTodos(document.getElementById('mainBody'));}
   catch(e){toast('❌ 操作失败 Failed')}
 }
 async function submitTodo(id){
@@ -858,26 +788,26 @@ async function submitTodo(id){
   const result=textarea?textarea.value.trim():'';
   if(!result){toast('请填写处理结果 Please enter the result');return;}
   try{await sb.patch('tks_todos',{id},{result_text:result,submitted_at:new Date().toISOString(),status:'submitted',reject_reason:null});
-    toast('📝 已提交结果，等待审核 Result submitted!');updateTodoBadge();rTodos(document.getElementById('mainBody'));}
+    toast('📝 已提交结果，等待审核 Result submitted!');rTodos(document.getElementById('mainBody'));}
   catch(e){toast('❌ 操作失败 Failed')}
 }
 async function approveTodo(id){
   if(!confirm('确认完成？\nApprove and close this todo?'))return;
   try{await sb.patch('tks_todos',{id},{completed_by:U.id,completed_at:new Date().toISOString(),status:'done'});
-    toast('✅ 已确认完成 Approved!');updateTodoBadge();rTodos(document.getElementById('mainBody'));}
+    toast('✅ 已确认完成 Approved!');rTodos(document.getElementById('mainBody'));}
   catch(e){toast('❌ 操作失败 Failed')}
 }
 async function rejectTodo(id){
   const reason=prompt('请填写退回原因和具体操作要求：\nPlease enter reject reason and specific instructions:');
   if(!reason||!reason.trim())return;
-  try{await sb.patch('tks_todos',{id},{reject_reason:reason.trim(),status:'rejected',submitted_at:null});
-    toast('↩️ 已退回 Rejected!');updateTodoBadge();rTodos(document.getElementById('mainBody'));}
+  try{await sb.patch('tks_todos',{id},{reject_reason:reason.trim(),status:'rejected',submitted_at:null,rejected_at:new Date().toISOString()});
+    toast('↩️ 已退回 Rejected!');rTodos(document.getElementById('mainBody'));}
   catch(e){toast('❌ 操作失败 Failed')}
 }
 async function archiveTodo(id){
   if(!confirm('确认归档这条待办？\nArchive this todo?'))return;
   try{await sb.patch('tks_todos',{id},{status:'archived'});
-    toast('🗑️ 已归档 Archived');updateTodoBadge();rTodos(document.getElementById('mainBody'));}
+    toast('🗑️ 已归档 Archived');rTodos(document.getElementById('mainBody'));}
   catch(e){toast('❌ 操作失败 Failed')}
 }
 
@@ -2138,320 +2068,6 @@ function sopProcessHtml(){
         <div class="sop-tpl">${esc(s.tpl)}</div>
       </div></div>`}
   return h;
-}
-
-/* ---- CHAT ---- */
-// 规则：点开某个聊天就算已读（不需要回复）；只拉最新消息；内容没变化就不重画（减轻卡顿）
-let chatLastSig='',chatStickBottom=true,chatSending=false;
-const CHAT_IMG_PREFIX='[img]';
-function dmKey(a,b){return 'dm_'+[a,b].sort().join('_')}
-function chatPersonName(id){const s=staffList.find(x=>x.id===id);return s?s.display_name:'?'}
-function channelName(key){
-  if(key==='general')return '📢 总群 General';
-  if(key.startsWith('dm_')){
-    const ids=key.replace('dm_','').split('_');
-    if(ids.includes(U.id))return chatPersonName(ids.find(i=>i!==U.id));
-    return ids.map(chatPersonName).join(' & '); // 管理员查看两个员工之间的私聊
-  }
-  return key;
-}
-function formatTime(ts){if(!ts)return '';const d=new Date(ts);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
-function formatDate(ts){if(!ts)return '';const d=new Date(ts);const t=new Date();
-  if(d.toDateString()===t.toDateString())return '今天 Today';
-  const y=new Date(t);y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return '昨天 Yesterday';
-  return d.toLocaleDateString()}
-function chatImgUrl(m){
-  if(!m||typeof m.message!=='string'||!m.message.startsWith(CHAT_IMG_PREFIX))return null;
-  const url=m.message.slice(CHAT_IMG_PREFIX.length).trim();
-  return url.startsWith(SB_URL+'/storage/v1/object/public/')?url:null;
-}
-function chatPreviewText(m){return chatImgUrl(m)?'[图片 Photo]':(m.message||'')}
-function chatInputHtml(){
-  return `<div class="chat-input">
-    <label class="chat-img-btn" title="发图片 Send photo（也可以直接 Ctrl+V 粘贴截图 or paste a screenshot）">📷<input type="file" accept="image/*" style="display:none" onchange="sendChatImage(this.files[0]);this.value=''"></label>
-    <input type="text" id="chatInput" placeholder="输入消息，可 Ctrl+V 粘贴截图 Type a message or paste a screenshot..." onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)sendMsg()" onpaste="chatPaste(event)">
-    <button onclick="sendMsg()">发送 Send</button></div>`;
-}
-const CHAT_VIEWONLY_HTML='<div class="chat-input-viewonly" style="padding:12px 16px;text-align:center;color:var(--text3);font-size:.82rem;background:#fff;border-top:1px solid var(--border)">查看模式 View only</div>';
-
-// 一次请求拿到最近消息 + 我的已读记录，算出每个聊天的未读数
-async function fetchChatState(limit){
-  let msgs=[],rs=[];
-  try{msgs=await sb.get('tks_messages','select=id,channel_key,sender_id,message,created_at,deleted_at&order=created_at.desc&limit='+limit);if(!Array.isArray(msgs))msgs=[];}catch(e){msgs=[];}
-  try{rs=await sb.get('tks_read_status','user_id=eq.'+U.id);if(!Array.isArray(rs))rs=[];}catch(e){rs=[];}
-  const readMap={};
-  rs.forEach(r=>{const t=new Date(r.last_read_at);if(!readMap[r.channel_key]||t>readMap[r.channel_key])readMap[r.channel_key]=t;});
-  const unread={};
-  msgs.forEach(m=>{
-    if(m.sender_id===U.id||m.deleted_at)return;
-    if(new Date(m.created_at)>(readMap[m.channel_key]||new Date(0)))unread[m.channel_key]=(unread[m.channel_key]||0)+1;
-  });
-  return {msgs,unread};
-}
-function isMyChannel(key){return key==='general'||(key.startsWith('dm_')&&key.replace('dm_','').split('_').includes(U.id))}
-
-async function rChat(el){
-  const isAdmin=isTop();
-  const {msgs:allMsgs,unread}=await fetchChatState(500);
-
-  const channels=new Map();
-  channels.set('general',{key:'general',name:'📢 总群 General',lastMsg:null,unread:0,type:'group'});
-  allMsgs.forEach(m=>{
-    if(!channels.has(m.channel_key)&&m.channel_key.startsWith('dm_')){
-      const ids=m.channel_key.replace('dm_','').split('_');
-      const isMine=ids.includes(U.id);
-      if(isMine||isAdmin){
-        const otherName=ids.filter(i=>i!==U.id).map(chatPersonName).join(' & ');
-        channels.set(m.channel_key,{key:m.channel_key,name:(isMine?'👤 ':'👥 ')+otherName,lastMsg:null,unread:0,type:isMine?'dm':'staff_dm'});
-      }
-    }
-    const ch=channels.get(m.channel_key);
-    if(ch&&!ch.lastMsg)ch.lastMsg=m;
-  });
-  channels.forEach((ch,key)=>{ch.unread=unread[key]||0;});
-  staffList.filter(s=>s.is_active&&s.id!==U.id).forEach(s=>{
-    const dk=dmKey(U.id,s.id);
-    if(!channels.has(dk))channels.set(dk,{key:dk,name:'👤 '+s.display_name,lastMsg:null,unread:0,type:'dm'});
-  });
-
-  const sorted=[...channels.values()];
-  const byLast=(a,b)=>(b.lastMsg?.created_at||'')>(a.lastMsg?.created_at||'')?1:-1;
-  const general=sorted.find(c=>c.key==='general');
-  const myDms=sorted.filter(c=>c.type==='dm').sort(byLast);
-  const staffDms=sorted.filter(c=>c.type==='staff_dm').sort(byLast);
-  if(!channels.has(chatChannel))chatChannel='general';
-
-  let convHtml='';
-  if(general)convHtml+=mkConv(general);
-  if(myDms.length)convHtml+='<div class="chat-sec">── 私聊 My DMs ──</div>';
-  myDms.forEach(c=>{convHtml+=mkConv(c)});
-  if(isAdmin&&staffDms.length){
-    convHtml+='<div class="chat-sec">── 员工私聊 Staff DMs ──</div>';
-    staffDms.forEach(c=>{convHtml+=mkConv(c)});
-  }
-
-  el.innerHTML=`<div class="chat-wrap">
-    <div class="chat-list">
-      <div class="chat-list-header">💬 聊天 Chat</div>
-      <div class="chat-list-body">${convHtml}</div>
-    </div>
-    <div class="chat-main">
-      <div class="chat-main-header" id="chatHeader">${esc(channelName(chatChannel))}</div>
-      <div class="chat-messages" id="chatMsgs"></div>
-      ${canSendIn(chatChannel)?chatInputHtml():CHAT_VIEWONLY_HTML}
-    </div>
-  </div>`;
-  chatLastSig='';chatStickBottom=true;
-  await loadChatMessages();
-  refreshChatUnread();
-  startChatPoll();
-}
-
-function canSendIn(key){
-  if(key==='general')return true;
-  if(!key.startsWith('dm_'))return false;
-  return key.replace('dm_','').split('_').includes(U.id);
-}
-
-function mkConv(c){
-  const preview=c.lastMsg?(c.lastMsg.deleted_at?'[已撤回 Withdrawn]':esc(chatPreviewText(c.lastMsg)).slice(0,30)):'';
-  return `<div class="chat-conv${c.key===chatChannel?' active':''}" data-key="${c.key}" onclick="switchChannel('${c.key}')">
-    <div class="chat-conv-info"><div class="chat-conv-name">${esc(c.name)}</div>${preview?`<div class="chat-conv-preview">${preview}</div>`:''}</div>
-    ${c.unread>0?`<span class="chat-unread">${c.unread}</span>`:''}</div>`;
-}
-
-async function switchChannel(key){
-  chatChannel=key;
-  const header=document.getElementById('chatHeader');
-  if(header)header.textContent=channelName(key);
-  document.querySelectorAll('.chat-conv').forEach(el=>el.classList.toggle('active',el.dataset.key===key));
-  const chatMain=document.querySelector('.chat-main');
-  if(chatMain){
-    const bar=chatMain.querySelector('.chat-input,.chat-input-viewonly');
-    if(bar)bar.outerHTML=canSendIn(key)?chatInputHtml():CHAT_VIEWONLY_HTML;
-  }
-  const c=document.getElementById('chatMsgs');if(c)c.innerHTML='';
-  chatLastSig='';chatStickBottom=true; // 切换后一定跳到最新消息
-  await loadChatMessages();
-  refreshChatUnread();
-}
-
-async function loadChatMessages(){
-  const container=document.getElementById('chatMsgs');
-  if(!container)return;
-  const key=chatChannel;
-  let msgs=[];
-  // 取最新的 200 条（倒序取，再翻回正序显示）
-  try{msgs=await sb.get('tks_messages','channel_key=eq.'+encodeURIComponent(key)+'&order=created_at.desc&limit=200');if(!Array.isArray(msgs))msgs=[];}catch(e){return;}
-  if(key!==chatChannel)return; // 请求回来时已经切到别的聊天了
-  msgs.reverse();
-  // 看到了就算已读
-  if(msgs.length&&!document.hidden)await markRead(key,msgs[msgs.length-1].created_at);
-  const sig=key+'|'+msgs.length+'|'+(msgs.length?msgs[msgs.length-1].id:'')+'|'+msgs.filter(m=>m.deleted_at).length;
-  if(sig===chatLastSig)return; // 没有新内容，不重画
-  chatLastSig=sig;
-  if(!msgs.length){container.innerHTML='<div class="chat-empty">暂无消息<br>No messages yet</div>';return;}
-  const isAdmin=isTop();
-  let h='';let lastDate='';
-  for(const m of msgs){
-    const d=formatDate(m.created_at);
-    if(d!==lastDate){lastDate=d;h+=`<div class="chat-date-sep">${d}</div>`;}
-    const mine=m.sender_id===U.id;
-    const isDeleted=!!m.deleted_at;
-    const img=chatImgUrl(m);
-    let bubbleContent,bubbleClass='cm-bubble';
-    if(isDeleted&&!isAdmin){bubbleContent='[已撤回 Message withdrawn]';bubbleClass+=' cm-deleted';}
-    else{
-      bubbleContent=img?`<a href="${esc(img)}" target="_blank"><img class="cm-img" src="${esc(img)}" loading="lazy" alt="photo"></a>`:esc(m.message);
-      if(img)bubbleClass+=' cm-bubble-img';
-      if(isDeleted)bubbleClass+=' cm-deleted-admin';
-    }
-    const canDel=!isDeleted&&(mine||isAdmin);
-    h+=`<div class="chat-msg ${mine?'mine':'other'}">
-      <div class="cm-name">${mine?'You 你':esc(chatPersonName(m.sender_id))}</div>
-      <div class="${bubbleClass}">${bubbleContent}</div>
-      <div class="cm-time">${formatTime(m.created_at)}${canDel?` <span class="cm-del" onclick="deleteMsg('${m.id}')" title="撤回 Delete">🗑️</span>`:''}</div>
-    </div>`;
-  }
-  const stick=chatStickBottom||container.scrollHeight-container.scrollTop-container.clientHeight<50;
-  chatStickBottom=false;
-  container.innerHTML=h;
-  if(stick){
-    container.scrollTop=container.scrollHeight;
-    container.querySelectorAll('img.cm-img').forEach(i=>i.addEventListener('load',()=>{container.scrollTop=container.scrollHeight},{once:true}));
-  }
-}
-
-async function sendMsg(){
-  const input=document.getElementById('chatInput');
-  if(!input)return;
-  const msg=input.value.trim();
-  if(!msg)return;
-  input.value='';
-  await postChatMessage(msg,()=>{input.value=msg;});
-}
-async function postChatMessage(text,onFail){
-  try{
-    const r=await sb.post('tks_messages',{channel_key:chatChannel,sender_id:U.id,message:text});
-    if(!Array.isArray(r))throw new Error('post failed');
-    chatStickBottom=true;
-    await loadChatMessages();
-    refreshChatUnread();
-  }catch(e){toast('❌ 发送失败 Send failed');if(onFail)onFail();}
-}
-async function sendChatImage(file){
-  if(!file||!file.type||!file.type.startsWith('image/'))return;
-  if(chatSending)return;
-  chatSending=true;
-  toast('📤 图片上传中... Uploading photo...');
-  try{
-    const url=await uploadImage(file,'chat'); // 已自动压缩到 1000px 以内
-    await postChatMessage(CHAT_IMG_PREFIX+url);
-  }catch(e){toast('❌ 图片上传失败 Photo upload failed');}
-  chatSending=false;
-}
-function chatPaste(e){
-  const items=(e.clipboardData&&e.clipboardData.items)||[];
-  for(const it of items){
-    if(it.kind==='file'&&it.type.startsWith('image/')){e.preventDefault();sendChatImage(it.getAsFile());return;}
-  }
-}
-
-async function deleteMsg(id){
-  if(!confirm('撤回这条消息？\nWithdraw this message?'))return;
-  try{
-    await sb.patch('tks_messages',{id},{deleted_at:new Date().toISOString(),deleted_by:U.id});
-    await loadChatMessages();
-  }catch(e){toast('❌ 操作失败 Failed');}
-}
-
-// 已读记录：先更新，没有就新增（不依赖数据库唯一约束）。用服务器上的消息时间，避免电脑时钟不准
-const chatReadMarked={};
-async function markRead(key,upTo){
-  if(!upTo||chatReadMarked[key]===upTo)return;
-  try{
-    const r=await sb.patch('tks_read_status',{user_id:U.id,channel_key:key},{last_read_at:upTo});
-    if(!Array.isArray(r)||!r.length)await sb.post('tks_read_status',{user_id:U.id,channel_key:key,last_read_at:upTo});
-    chatReadMarked[key]=upTo;
-  }catch(e){}
-}
-
-function startChatPoll(){
-  stopChatPoll();
-  // 实时推送正常时，新消息由推送触发刷新，这里只做每 2 分钟一次的兜底；推送不可用时每 10 秒检查一次
-  let last=Date.now();
-  chatPollTimer=setInterval(async()=>{
-    if(currentTab!=='chat'||document.hidden)return;
-    if(Date.now()-last<(rt.ok?120000:10000)-500)return;
-    last=Date.now();
-    if(!(await chatChanged()))return; // 没有新消息/撤回，不拉完整数据
-    await loadChatMessages();
-    refreshChatUnread();
-  },5000);
-}
-function stopChatPoll(){if(chatPollTimer){clearInterval(chatPollTimer);chatPollTimer=null;}}
-
-// 一次请求同时更新：聊天列表红点 + 左侧菜单红点 + 提醒
-async function refreshChatUnread(){
-  chatBadgeAt=Date.now();
-  const {msgs,unread}=await fetchChatState(300);
-  document.querySelectorAll('.chat-conv').forEach(el=>{
-    const n=unread[el.dataset.key]||0;
-    const existing=el.querySelector('.chat-unread');
-    if(n>0){
-      if(existing)existing.textContent=n;
-      else{const span=document.createElement('span');span.className='chat-unread';span.textContent=n;el.appendChild(span);}
-    }else if(existing)existing.remove();
-  });
-  applyChatBadge(msgs,unread);
-}
-function applyChatBadge(msgs,unread){
-  let total=0;
-  for(const k in unread)if(isMyChannel(k))total+=unread[k];
-  if(total>lastKnownUnread){
-    const newestMsg=msgs.find(m=>m.sender_id!==U.id&&!m.deleted_at&&isMyChannel(m.channel_key)&&unread[m.channel_key]);
-    if(newestMsg){
-      showDesktopNotif('💬 '+chatPersonName(newestMsg.sender_id),chatPreviewText(newestMsg).slice(0,80));
-      playNotifSound();
-    }
-  }
-  lastKnownUnread=total;
-  chatUnreadTotal=total;
-  const nav=document.getElementById('nav_chat');
-  if(nav){const ex=nav.querySelector('.nav-badge');if(ex)ex.remove();
-    if(total>0)nav.insertAdjacentHTML('beforeend','<span class="nav-badge">'+total+'</span>');}
-  document.title=total>0?'('+total+') TK Store Manager':'TK Store Manager';
-}
-// 不在聊天页时，每 10 秒查一次未读（在聊天页时由上面的轮询负责，避免重复请求）
-async function updateChatBadge(){
-  chatBadgeAt=Date.now();
-  const {msgs,unread}=await fetchChatState(200);
-  applyChatBadge(msgs,unread);
-}
-
-// ---- NOTIFICATIONS ----
-function requestNotifPermission(){
-  if('Notification' in window&&Notification.permission==='default'){
-    Notification.requestPermission();
-  }
-}
-function showDesktopNotif(title,body){
-  if('Notification' in window&&Notification.permission==='granted'){
-    try{const n=new Notification(title,{body:body,icon:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🏪</text></svg>'});
-      n.onclick=()=>{window.focus();go('chat');n.close()};
-      setTimeout(()=>n.close(),10000);
-    }catch(e){}
-  }
-}
-function playNotifSound(){
-  try{const ctx=new(window.AudioContext||window.webkitAudioContext)();
-    const osc=ctx.createOscillator();const gain=ctx.createGain();
-    osc.connect(gain);gain.connect(ctx.destination);
-    osc.frequency.value=880;osc.type='sine';
-    gain.gain.setValueAtTime(0.3,ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.3);
-    osc.start();osc.stop(ctx.currentTime+0.3);
-  }catch(e){}
 }
 
 /* ---- STORES ---- */
