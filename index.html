@@ -347,7 +347,7 @@ function loadScriptOnce(src){
   return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no(new Error('load '+src));document.head.appendChild(el)});
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
-const APP_VER='2026-11-30-v74';
+const APP_VER='2026-11-30-v75';
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
@@ -477,7 +477,7 @@ function rwHomeOwnerCard(uid,infoMine,byStoreDate,thisWeek,lastWeek,t){
   // 先救这些店（按紧急程度）
   const fix=[];
   const notToday=infoMine.filter(i=>!i.today);
-  if(notToday.length)fix.push({lv:'hot',zh:`今天还没登记：${notToday.map(i=>esc(i.store.store_name)).join('、')} → 过了今天每家扣 ₱${REWARD_AMOUNT}`,en:`Not recorded today — each one costs ₱${REWARD_AMOUNT} after midnight`});
+  if(notToday.length)fix.push({lv:'hot',zh:`今天还没登记：${notToday.map(i=>esc(i.store.store_name)).join('、')} → 过了今天就扣 ₱${REWARD_AMOUNT}`,en:`Not recorded today — after midnight you lose ₱${REWARD_AMOUNT}`});
   for(const r of c.rows.filter(r=>r.st.band==='bad').sort((a,b)=>a.st.avg-b.st.avg))
     fix.push({lv:'hot',zh:`${esc(r.store.store_name)} 均分 ${r.st.avg.toFixed(2)}，低于 ${REWARD_LOW}，正在扣 ₱${REWARD_AMOUNT}，还差 ${(REWARD_LOW-r.st.avg).toFixed(2)}`,en:`Below ${REWARD_LOW} — losing ₱${REWARD_AMOUNT}, need +${(REWARD_LOW-r.st.avg).toFixed(2)}`});
   for(const r of c.rows.filter(r=>r.st.band==='mid'&&r.st.avg<REWARD_LOW+0.15))
@@ -492,12 +492,12 @@ function rwHomeOwnerCard(uid,infoMine,byStoreDate,thisWeek,lastWeek,t){
     const tag=st.band==='good'?`<b style="color:var(--ok)">+₱${REWARD_AMOUNT}</b> 待奖励`:st.band==='bad'?`<b style="color:var(--bad)">−₱${REWARD_AMOUNT}</b>`:st.band==='mid'?'<span style="color:var(--text3)">➖ 不奖不扣</span>':'<span style="color:var(--text3)">—</span>';
     return `<div class="hm-chip ${st.band==='good'?'ok':st.band==='bad'?'lost':''}"><b>${esc(r.store.store_name)}</b>
       <span>均分 avg <b>${st.avg!=null?st.avg.toFixed(2):'-'}</b> · ${tag}</span>
-      ${st.missedPast.length?`<span class="hm-lost">📅 漏登 ${st.missedPast.length} 天 −₱${st.missedPast.length*REWARD_AMOUNT}</span>`:''}
+      ${st.missedPast.length?`<span class="hm-lost">📅 漏登 Missed: ${st.missedPast.map(d=>d.slice(5)).join('、')}</span>`:''}
       ${i&&i.streak>0?`<span class="hm-fire">🔥 连续登记 ${i.streak} 天 · ${i.streak}-day streak</span>`:''}
       ${i&&!i.today?`<span style="color:#c2410c;font-size:.75rem">⏳ 今天还没登记 Not recorded today</span>`:''}</div>`};
   return `<div class="card hm-hero"><div class="hm-label">💰 本周奖金池 Your Reward Pool This Week</div>
     <div class="hm-big rw-pool">₱${c.potential.toLocaleString()}<span> ${daysLeft?`还剩 ${daysLeft} 天，每一分都算数 · ${daysLeft} day(s) left`:'今天是最后一天！Last day!'}</span></div>
-    <div class="rw-calc"><span class="g">+₱${REWARD_AMOUNT} × ${c.A} 家 ≥${REWARD_THRESHOLD}</span><span class="b">−₱${REWARD_AMOUNT} × ${c.C} 家 &lt;${REWARD_LOW}</span><span class="b">−₱${REWARD_AMOUNT} × ${c.M} 天漏登 missed</span></div>
+    <div class="rw-calc"><span class="g">+₱${REWARD_AMOUNT} × ${c.A} 家 ≥${REWARD_THRESHOLD}</span><span class="b">−₱${REWARD_AMOUNT} × ${c.C} 家 &lt;${REWARD_LOW}</span><span class="b">−₱${REWARD_AMOUNT} × ${c.M} 天漏登 missed${c.M?'（'+c.missedDays.map(d=>d.slice(5)).join('、')+'）':''}</span></div>
     <div class="hm-sub" style="margin-top:4px">周三提款不够 ₱${WITHDRAW_MIN.toLocaleString()} 的店，那 ₱${REWARD_AMOUNT} 会被拿掉 · Stores with Wednesday withdrawal ≤ ₱${WITHDRAW_MIN.toLocaleString()} lose their ₱${REWARD_AMOUNT}</div>
     <div class="rw-stage"><b>本周 This week</b>${stage(0)}</div>${lastLine}
     ${hist.streak||hist.best||hist.month?`<div class="rw-hist">${hist.streak?`<span>🔥 连续 <b>${hist.streak}</b> 周拿奖 · ${hist.streak}-week streak</span>`:''}${hist.best?`<span>🏆 最高一周 Best <b>₱${hist.best.p.toLocaleString()}</b></span>`:''}<span>📅 本月已到手 This month <b>₱${hist.month.toLocaleString()}</b></span></div>`:''}
@@ -1128,7 +1128,7 @@ function addDays(d,n){const dt=new Date(d+'T00:00:00');dt.setDate(dt.getDate()+n
    每家店每周（周一~周日）：
    - 周均分 ≥ 4.5 → 进入待奖励；周三该店提款 > ₱10,000（admin 在周度看板勾选）才合格，+₱100
    - 周均分 < 4.0 → 扣 ₱100；4.0~4.5 不奖不扣
-   - 每天都要登记：漏登一天扣 ₱100（不会失去资格）
+   - 每天都要登记：按天算，某一天有店没登记 = 这天漏登，扣 ₱100（不管漏了几家店；不会失去资格）
    到手 = (提款合格店数 − 低于4分店数 − 漏登天数) × ₱100，最低 ₱0 */
 const REWARD_THRESHOLD=4.5,REWARD_LOW=4.0,REWARD_AMOUNT=100,WITHDRAW_MIN=10000;
 function weekDatesOf(start){return [0,1,2,3,4,5,6].map(i=>addDays(start,i));}
@@ -1148,8 +1148,9 @@ function rewardCalc(storeList,byStoreDate,dates,checks){
   const rows=storeList.map(s=>{const st=storeWeekStat(byStoreDate,s.id,dates);
     const chk=st.band==='good'?(checks[s.id]===true?'ok':checks[s.id]===false?'no':'wait'):null;return {store:s,st,chk}});
   const A=rows.filter(r=>r.st.band==='good').length,B=rows.filter(r=>r.chk==='ok').length,W=rows.filter(r=>r.chk==='wait').length;
-  const C=rows.filter(r=>r.st.band==='bad').length,M=rows.reduce((a,r)=>a+r.st.missedPast.length,0);
-  return {rows,A,B,W,C,M,potential:Math.max(0,(A-C-M)*REWARD_AMOUNT),payout:Math.max(0,(B-C-M)*REWARD_AMOUNT)};
+  const C=rows.filter(r=>r.st.band==='bad').length;
+  const missedDays=[...new Set(rows.flatMap(r=>r.st.missedPast))].sort(),M=missedDays.length; // 按天算：一天里漏几家店都只扣一次
+  return {rows,A,B,W,C,M,missedDays,potential:Math.max(0,(A-C-M)*REWARD_AMOUNT),payout:Math.max(0,(B-C-M)*REWARD_AMOUNT)};
 }
 function rewardByOwner(byStoreDate,dates,checks){
   const own={};for(const s of stores){if(!s.assigned_to)continue;(own[s.assigned_to]=own[s.assigned_to]||[]).push(s)}
@@ -1188,7 +1189,7 @@ function weekStatusCell(r,isFinished){
   }else if(st.band==='bad')h='<span style="color:var(--bad);font-weight:700">❌ 低于 '+REWARD_LOW+'，扣 ₱'+REWARD_AMOUNT+' · Below '+REWARD_LOW+', −₱'+REWARD_AMOUNT+'</span>';
   else if(st.band==='mid')h='<span style="color:var(--text3)">➖ '+REWARD_LOW+'~'+REWARD_THRESHOLD+' 不奖不扣 · No bonus, no deduction</span>';
   else h='<span style="color:var(--text3)">—</span>';
-  if(st.missedPast.length)h+='<br><span style="color:var(--bad);font-size:.78rem">📅 漏登 '+st.missedPast.length+' 天 −₱'+st.missedPast.length*REWARD_AMOUNT+' · Missed '+st.missedPast.length+' day(s)</span>';
+  if(st.missedPast.length)h+='<br><span style="color:var(--bad);font-size:.78rem">📅 漏登 Missed: '+st.missedPast.map(d=>d.slice(5)).join('、')+'</span>';
   return h;
 }
 function rewardRuleHtml(){
@@ -1196,7 +1197,7 @@ function rewardRuleHtml(){
     <div class="rw-rule-grid">
       <div class="g">✅ 周均分 ≥ ${REWARD_THRESHOLD} → 进入待奖励；周三这家店提款 &gt; ₱${WITHDRAW_MIN.toLocaleString()} → <b>+₱${REWARD_AMOUNT}</b><br><span>Avg ≥ ${REWARD_THRESHOLD} → pending; Wednesday withdrawal &gt; ₱${WITHDRAW_MIN.toLocaleString()} → +₱${REWARD_AMOUNT}</span></div>
       <div class="b">❌ 周均分 &lt; ${REWARD_LOW} → <b>−₱${REWARD_AMOUNT}</b><br><span>Avg below ${REWARD_LOW} → −₱${REWARD_AMOUNT}</span></div>
-      <div class="b">📅 每天都要登记，漏登一天 → <b>−₱${REWARD_AMOUNT}</b>（不会失去资格）<br><span>Record every day. Each missed day → −₱${REWARD_AMOUNT} (you stay in the game)</span></div>
+      <div class="b">📅 每天都要登记所有店；哪天有店没登记 → 这天 <b>−₱${REWARD_AMOUNT}</b>（按天算，不按店算；不会失去资格）<br><span>Record all stores every day. Any store missed on a day → −₱${REWARD_AMOUNT} for that day (per day, not per store)</span></div>
       <div class="m">➖ ${REWARD_LOW} ~ ${REWARD_THRESHOLD} 不奖不扣<br><span>Between ${REWARD_LOW} and ${REWARD_THRESHOLD}: no bonus, no deduction</span></div>
     </div></div>`;
 }
@@ -1210,7 +1211,7 @@ function rwShowReveal(w,uid){
   const line=x=>{let t;
     if(x.chk==='ok')t=`<b style="color:var(--ok)">✅ +₱${REWARD_AMOUNT}</b>`;else if(x.chk==='no')t=`<span style="color:var(--bad)">❌ 提款不够 Withdrawal too low</span>`;
     else if(x.band==='bad')t=`<b style="color:var(--bad)">❌ &lt;${REWARD_LOW} −₱${REWARD_AMOUNT}</b>`;else t='<span style="color:var(--text3)">➖</span>';
-    if(x.missed)t+=` <span style="color:var(--bad)">📅 −₱${x.missed*REWARD_AMOUNT}</span>`;return t};
+    if(x.missed)t+=` <span style="color:var(--bad)">📅 漏登 ${x.missed} 天</span>`;return t};
   const box=document.createElement('div');box.className='modal-overlay rw-reveal';
   box.innerHTML=`<div class="modal-box" style="max-width:520px"><h2>🎁 开奖啦！Reward Reveal</h2>
     <div class="modal-sub">${w.week_start} ~ ${addDays(w.week_start,6)} · 提款结果出来了 Withdrawals are in</div>
