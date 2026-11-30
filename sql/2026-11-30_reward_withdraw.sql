@@ -3,11 +3,16 @@
 do $$
 declare tid uuid; n int;
 begin
-  select count(*) into n from public.tks_get_staff_list() where display_name ilike '%trixie%';
+  -- tks_get_staff_list() 返回的是一个 JSON 数组，逐个展开来找 Trixie
+  select count(*) into n
+  from jsonb_array_elements(to_jsonb(public.tks_get_staff_list())) e
+  where e->>'display_name' ilike '%trixie%';
   if n <> 1 then
     raise exception '找到 % 个名字包含 Trixie 的用户，需要正好 1 个，请检查用户名 · Found % users named Trixie', n, n;
   end if;
-  select id into tid from public.tks_get_staff_list() where display_name ilike '%trixie%';
+  select (e->>'id')::uuid into tid
+  from jsonb_array_elements(to_jsonb(public.tks_get_staff_list())) e
+  where e->>'display_name' ilike '%trixie%';
   update public.tks_stores set assigned_to = tid;
 end $$;
 
@@ -27,6 +32,7 @@ create policy tks_reward_weeks_app_access on public.tks_reward_weeks
 grant select, insert, update, delete on public.tks_reward_weeks to anon, authenticated;
 
 -- 检查：所有店铺的负责人
-select s.store_name, u.display_name as owner
-from public.tks_stores s left join public.tks_get_staff_list() u on u.id = s.assigned_to
+select s.store_name, e->>'display_name' as owner
+from public.tks_stores s
+left join jsonb_array_elements(to_jsonb(public.tks_get_staff_list())) e on (e->>'id')::uuid = s.assigned_to
 order by s.store_name;
