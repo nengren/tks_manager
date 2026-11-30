@@ -139,7 +139,7 @@ text-align:center;cursor:pointer;transition:all .15s}
 .lino-moved{opacity:.55}.lino-movetag{font-size:.72rem;font-weight:700;color:var(--pri)}.lino-unlist{opacity:.5}
 .page-loading{display:flex;align-items:center;gap:10px;color:var(--text3);padding:40px 8px;font-size:.9rem}.page-loading span{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--pri);border-radius:50%;animation:pgspin .8s linear infinite}@keyframes pgspin{to{transform:rotate(360deg)}}
 .host-tbl{width:100%;border-collapse:collapse;font-size:.85rem}.host-tbl th{text-align:left;font-size:.72rem;color:var(--text2);border-bottom:2px solid var(--border);padding:8px 8px;font-weight:700}.host-tbl th small{font-weight:600;color:var(--text3)}.host-tbl td{padding:9px 8px;border-bottom:1px solid #f1f5f9}.host-tbl .num{text-align:right}
-.host-bad{color:var(--bad)!important;font-weight:700}.host-under td{background:#fafafa}.host-sep td{background:#fff7ed;color:#9a3412;font-weight:700;font-size:.78rem;padding:6px 8px}.host-link{color:var(--pri);font-weight:700;cursor:pointer}
+.host-bad{color:var(--bad)!important;font-weight:700}.host-good{color:#059669!important;font-weight:700}.host-diag{padding:8px 0;border-bottom:1px dashed var(--border);font-size:.88rem;line-height:1.7}.host-diag:last-child{border-bottom:none}.host-under td{background:#fafafa}.host-sep td{background:#fff7ed;color:#9a3412;font-weight:700;font-size:.78rem;padding:6px 8px}.host-link{color:var(--pri);font-weight:700;cursor:pointer}
 .host-print-title{font-size:1.15rem;font-weight:800;margin-bottom:4px}.host-print-title span{font-size:.9rem;color:var(--text2);font-weight:600;margin-left:8px}.host-rule{font-size:.75rem;color:var(--text3);margin-bottom:10px}
 .host-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.host-kpi{background:#f8fafc;border-radius:10px;padding:12px}.host-kpi .v{font-size:1.25rem;font-weight:800}.host-kpi .l{font-size:.72rem;color:var(--text3)}.host-chart{height:260px}
 @media print{body.printing-host *{visibility:hidden!important}body.printing-host #hostPrint,body.printing-host #hostPrint *{visibility:visible!important}body.printing-host #hostPrint{position:absolute;left:0;top:0;width:100%;box-shadow:none;border:none;margin:0;padding:0}body.printing-host .host-link{color:#000}body.printing-host .host-tbl{font-size:11pt}@page{size:A4 landscape;margin:10mm}}
@@ -347,7 +347,7 @@ function loadScriptOnce(src){
   return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no(new Error('load '+src));document.head.appendChild(el)});
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
-const APP_VER='2026-11-30-v76';
+const APP_VER='2026-11-30-v77';
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
