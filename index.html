@@ -286,8 +286,11 @@ async function uploadImage(file,folder){
 function fmtDate(dt){const y=dt.getFullYear(),m=String(dt.getMonth()+1).padStart(2,'0'),d=String(dt.getDate()).padStart(2,'0');return y+'-'+m+'-'+d;}
 const today=()=>fmtDate(new Date());
 const sColor=v=>v>=4?'sv-good':v>=3?'sv-mid':'sv-bad';
-const storeOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</option>'+stores.map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.store_name+'</option>').join('');
-const myStoreOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</option>'+myStores().map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.store_name+'</option>').join('');
+// 下拉框里的店铺顺序：tk#1、tk#2…按编号排，其他（Shopee 等）排后面按名字排
+const storeSortKey=s=>{const m=String(s.store_name||'').match(/^\s*tk\s*#\s*(\d+)/i);return m?[0,+m[1],'']:[1,0,String(s.store_name||'').toLowerCase()]};
+const sortStoresForPick=list=>[...list].sort((a,b)=>{const x=storeSortKey(a),y=storeSortKey(b);return x[0]-y[0]||x[1]-y[1]||(x[2]<y[2]?-1:x[2]>y[2]?1:0)});
+const storeOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</option>'+sortStoresForPick(stores).map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.store_name+'</option>').join('');
+const myStoreOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</option>'+sortStoresForPick(myStores()).map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.store_name+'</option>').join('');
 const staffOpts=(sel='')=>'<option value="">-- 未指派 Unassigned --</option>'+staffList.map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.display_name+'</option>').join('');
 const staffName=id=>{if(!id)return '—';const s=staffList.find(x=>x.id===id);return s?s.display_name:'—'};
 function trend(c,p){if(c==null||p==null)return '';const d=+(c-p).toFixed(2);if(d>0)return ' <span style="color:var(--ok);font-size:.68rem;font-weight:700">↑+'+d+'</span>';if(d<0)return ' <span style="color:var(--bad);font-size:.68rem;font-weight:700">↓'+d+'</span>';return ' <span style="color:var(--text3);font-size:.68rem">→</span>'}
@@ -350,7 +353,7 @@ function loadScriptOnce(src){
   return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no(new Error('load '+src));document.head.appendChild(el)});
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
-const APP_VER='2026-12-02-v79';
+const APP_VER='2026-12-03-v80';
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
