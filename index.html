@@ -142,6 +142,8 @@ text-align:center;cursor:pointer;transition:all .15s}
 .exp-cat-title{font-size:.75rem;font-weight:700;color:var(--text2);margin:8px 0 4px}.exp-cat{display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 120px 44px 60px minmax(170px,auto);align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.86rem}.exp-cat:hover{background:#f8fafc}.exp-cat.on{background:var(--pri-l);box-shadow:inset 3px 0 0 var(--pri)}
 .exp-cat-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.exp-cat-bar{height:10px;background:#f1f5f9;border-radius:5px;overflow:hidden}.exp-cat-bar span{display:block;height:100%;opacity:.75;border-radius:5px}.exp-cat-amt{text-align:right}.exp-cat-pct,.exp-cat-n{color:var(--text3);font-size:.78rem;text-align:right}.exp-cat-ok{width:auto!important;justify-self:end}.exp-cat-more{color:var(--pri);font-size:.82rem;cursor:pointer;padding:6px 10px;font-weight:600}
 @media(max-width:760px){.exp-cat{grid-template-columns:1fr 90px 50px;}.exp-cat-bar,.exp-cat-pct{display:none}.exp-cat-ok{grid-column:1/-1;justify-self:start}}
+.app-ver{position:fixed;top:8px;right:14px;z-index:50;font-size:.72rem;font-weight:600;color:var(--text3);background:rgba(255,255,255,.85);border:1px solid var(--border);border-radius:6px;padding:2px 8px;pointer-events:none}
+@media print{.app-ver{display:none}}
 .host-bad{color:var(--bad)!important;font-weight:700}.host-good{color:#059669!important;font-weight:700}.host-diag{padding:8px 0;border-bottom:1px dashed var(--border);font-size:.88rem;line-height:1.7}.host-diag:last-child{border-bottom:none}.host-under td{background:#fafafa}.host-sep td{background:#fff7ed;color:#9a3412;font-weight:700;font-size:.78rem;padding:6px 8px}.host-link{color:var(--pri);font-weight:700;cursor:pointer}
 .host-print-title{font-size:1.15rem;font-weight:800;margin-bottom:4px}.host-print-title span{font-size:.9rem;color:var(--text2);font-weight:600;margin-left:8px}.host-rule{font-size:.75rem;color:var(--text3);margin-bottom:10px}
 .host-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.host-kpi{background:#f8fafc;border-radius:10px;padding:12px}.host-kpi .v{font-size:1.25rem;font-weight:800}.host-kpi .l{font-size:.72rem;color:var(--text3)}.host-chart{height:260px}
@@ -234,6 +236,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 </div>
 </aside>
 <div class="main"><div id="mainBody"></div></div>
+<div class="app-ver" id="appVer"></div>
 </div>
 </div>
 
@@ -353,7 +356,9 @@ function loadScriptOnce(src){
   return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no(new Error('load '+src));document.head.appendChild(el)});
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
-const APP_VER='2026-12-03-v80';
+// 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
+const APP_VER='V2026.12.09-1';
+document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER});
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
@@ -1515,19 +1520,22 @@ async function rDashboard(el){
 
   // 💸 周三开奖（只有 admin）：≥4.5 的店勾选提款是否 > ₱10,000
   const goods=Object.values(byOwner).flatMap(c=>c.rows.filter(r=>r.st.band==='good'));
-  if(U.role==='admin'&&isFinished){
+  // 周三（提款日）当天就可以勾；开奖要等周三所有店登记完
+  if(U.role==='admin'&&(isFinished||t>=weekDates[6])){
     dashCalcCtx={byStoreDate,weekDates};
-    h+=`<div class="sec-title">💸 周三开奖：勾选提款 Wednesday Reveal — Withdrawals ${revealed?`<span class="badge badge-staff">已开奖 Revealed ${new Date(revealed.revealed_at).toLocaleDateString()}</span>`:''}</div><div class="card rw-check">`;
+    h+=`<div class="sec-title">💸 开奖：勾选店铺本期收入是否 &gt; ₱${WITHDRAW_MIN.toLocaleString()} · Withdrawal check ${revealed?`<span class="badge badge-staff">已开奖 Revealed ${new Date(revealed.revealed_at).toLocaleDateString()}</span>`:''}</div><div class="card rw-check">`;
     if(!goods.length)h+=`<div style="color:var(--text3);text-align:center;padding:10px">这周没有 ≥ ${REWARD_THRESHOLD} 的店，不用勾 · No store reached ${REWARD_THRESHOLD}</div>`;
     else{
-      h+=`<div class="hm-sub" style="margin-bottom:8px">对照你的提款记录，每家店选一个（只有你能看到这里，员工只看到结果）· Only you can see this</div>`;
+      h+=`<div class="hm-sub" style="margin-bottom:8px">对照你的提款记录，每家店选一个（只有你能看到这里，员工只看到结果）· Only you can see this<br>列出的是目前均分 ≥ ${REWARD_THRESHOLD} 的店；周三分数还没登记完时，名单可能还会变 · List may change until today's scores are recorded</div>`;
       for(const r of goods){const v=dashChecks[r.store.id];
         h+=`<div class="rw-check-row" data-sid="${r.store.id}"><span><b>${esc(r.store.store_name)}</b> <span class="hm-sub">均分 ${r.st.avg.toFixed(2)}</span></span>
           <span><button class="btn btn-sm rw-yes ${v===true?'on':''}" onclick="rwSetCheck('${r.store.id}',true)">✅ 提款 &gt; ₱${WITHDRAW_MIN.toLocaleString()}</button>
           <button class="btn btn-sm rw-no ${v===false?'on':''}" onclick="rwSetCheck('${r.store.id}',false)">❌ 不够</button></span></div>`}
       h+=`<div id="rwCheckSum" class="rw-check-sum"></div>
-        <button class="btn btn-pri" style="width:auto;margin-top:10px" onclick="rwReveal()">${revealed?'💾 更新开奖结果 Update result':'🎉 保存并开奖 Save &amp; reveal'}</button>
-        <div class="hm-sub" style="margin-top:6px">开奖后负责人打开工具会看到开奖动画 · The owner will see the reveal next time they open the tool</div>`;
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn btn-ghost" style="width:auto" onclick="rwSaveChecks()">💾 先保存勾选 Save ticks</button>
+          <button class="btn btn-pri" style="width:auto" onclick="rwReveal()" ${isFinished?'':'disabled'}>${revealed?'🔄 更新开奖结果 Update result':'🎉 开奖 Reveal'}</button></div>
+        <div class="hm-sub" style="margin-top:6px">${isFinished?'开奖后负责人打开工具会看到开奖动画 · The owner will see the reveal next time they open the tool':`⏳ 今天（周三）还有店没登记分数，登记完才能开奖；可以先勾好、点「先保存勾选」· Some stores are not recorded today yet — tick and save now, reveal after all are recorded`}</div>`;
     }
     h+='</div>';
   }
@@ -1589,6 +1597,12 @@ function rwCheckSummary(){
   const el=document.getElementById('rwCheckSum');if(!el||!dashCalcCtx)return;
   const by=rewardByOwner(dashCalcCtx.byStoreDate,dashCalcCtx.weekDates,dashChecks);
   el.innerHTML=Object.entries(by).map(([uid,c])=>`<b>${esc(staffName(uid))}</b>：(${c.B} 家合格 − ${c.C} 家&lt;${REWARD_LOW} − ${c.M} 天漏登) × ₱${REWARD_AMOUNT} = <b style="color:var(--ok)">₱${c.payout.toLocaleString()}</b>${c.W?` <span style="color:#c2410c">· 还有 ${c.W} 家没勾 ${c.W} not ticked</span>`:''}`).join('<br>');
+}
+async function rwSaveChecks(){
+  if(U.role!=='admin'||!dashCalcCtx)return;
+  const r=await sb.upsertOn('tks_reward_weeks','week_start',{week_start:dashCalcCtx.weekDates[0],checks:dashChecks,updated_at:new Date().toISOString()}).catch(e=>({message:e.message}));
+  if(!Array.isArray(r)){toast('❌ 保存失败 Save failed '+(r&&r.message||''));return}
+  toast('💾 勾选已保存 Ticks saved');
 }
 async function rwReveal(){
   if(U.role!=='admin'||!dashCalcCtx)return;
