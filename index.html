@@ -291,6 +291,8 @@ const today=()=>fmtDate(new Date());
 const sColor=v=>v>=4?'sv-good':v>=3?'sv-mid':'sv-bad';
 // 下拉框里的店铺顺序：tk#1、tk#2…按编号排，其他（Shopee 等）排后面按名字排
 const storeSortKey=s=>{const m=String(s.store_name||'').match(/^\s*tk\s*#\s*(\d+)/i);return m?[0,+m[1],'']:[1,0,String(s.store_name||'').toLowerCase()]};
+// Shopee 店：有登记的分数照样算均分和奖惩；没登记不算漏登、不挡开奖
+const noMissStore=s=>/shopee|虾皮/i.test(String(s&&s.store_name||''));
 const sortStoresForPick=list=>[...list].sort((a,b)=>{const x=storeSortKey(a),y=storeSortKey(b);return x[0]-y[0]||x[1]-y[1]||(x[2]<y[2]?-1:x[2]>y[2]?1:0)});
 const storeOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</option>'+sortStoresForPick(stores).map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.store_name+'</option>').join('');
 const myStoreOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</option>'+sortStoresForPick(myStores()).map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.store_name+'</option>').join('');
@@ -357,7 +359,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.09-1';
+const APP_VER='V2026.12.12-1';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER});
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
@@ -490,7 +492,7 @@ function rwHomeOwnerCard(uid,infoMine,byStoreDate,thisWeek,lastWeek,t){
   const daysLeft=thisWeek.filter(d=>d>t).length;
   // 先救这些店（按紧急程度）
   const fix=[];
-  const notToday=infoMine.filter(i=>!i.today);
+  const notToday=infoMine.filter(i=>!i.today&&!noMissStore(i.store));
   if(notToday.length)fix.push({lv:'hot',zh:`今天还没登记：${notToday.map(i=>esc(i.store.store_name)).join('、')} → 过了今天就扣 ₱${REWARD_AMOUNT}`,en:`Not recorded today — after midnight you lose ₱${REWARD_AMOUNT}`});
   for(const r of c.rows.filter(r=>r.st.band==='bad').sort((a,b)=>a.st.avg-b.st.avg))
     fix.push({lv:'hot',zh:`${esc(r.store.store_name)} 均分 ${r.st.avg.toFixed(2)}，低于 ${REWARD_LOW}，正在扣 ₱${REWARD_AMOUNT}，还差 ${(REWARD_LOW-r.st.avg).toFixed(2)}`,en:`Below ${REWARD_LOW} — losing ₱${REWARD_AMOUNT}, need +${(REWARD_LOW-r.st.avg).toFixed(2)}`});
@@ -508,7 +510,7 @@ function rwHomeOwnerCard(uid,infoMine,byStoreDate,thisWeek,lastWeek,t){
       <span>均分 avg <b>${st.avg!=null?st.avg.toFixed(2):'-'}</b> · ${tag}</span>
       ${st.missedPast.length?`<span class="hm-lost">📅 漏登 Missed: ${st.missedPast.map(d=>d.slice(5)).join('、')}</span>`:''}
       ${i&&i.streak>0?`<span class="hm-fire">🔥 连续登记 ${i.streak} 天 · ${i.streak}-day streak</span>`:''}
-      ${i&&!i.today?`<span style="color:#c2410c;font-size:.75rem">⏳ 今天还没登记 Not recorded today</span>`:''}</div>`};
+      ${i&&!i.today?(noMissStore(r.store)?`<span style="color:var(--text3);font-size:.75rem">⏳ 今天还没登记（Shopee 不扣钱）Not recorded today (Shopee: no deduction)</span>`:`<span style="color:#c2410c;font-size:.75rem">⏳ 今天还没登记 Not recorded today</span>`):''}</div>`};
   return `<div class="card hm-hero"><div class="hm-label">💰 本期奖金池 Your Reward Pool（${thisWeek[0].slice(5)} ~ ${thisWeek[6].slice(5)}）</div>
     <div class="hm-big rw-pool">₱${c.potential.toLocaleString()}<span> ${thisWeek[0]>t?'':daysLeft?`还剩 ${daysLeft} 天，每一分都算数 · ${daysLeft} day(s) left`:'今天周三是最后一天，登记完就开奖！Last day — reveal after today!'}</span></div>
     <div class="rw-calc"><span class="g">+₱${REWARD_AMOUNT} × ${c.A} 家 ≥${REWARD_THRESHOLD}</span><span class="b">−₱${REWARD_AMOUNT} × ${c.C} 家 &lt;${REWARD_LOW}</span><span class="b">−₱${REWARD_AMOUNT} × ${c.M} 天漏登 missed${c.M?'（'+c.missedDays.map(d=>d.slice(5)).join('、')+'）':''}</span></div>
@@ -1210,6 +1212,7 @@ const REWARD_START='2026-12-03'; // 新规则开始日（周四）：这天之�
 function cycleOf(d){const dt=new Date(d+'T00:00:00');const back=(dt.getDay()-4+7)%7;dt.setDate(dt.getDate()-back);return fmtDate(dt);}
 // 这一期能不能开奖：已经过了周三；或者今天就是周三、所有店今天都登记了
 function cycleClosed(dates,byStoreDate,storeList){const t=today(),end=dates[6];
+  storeList=storeList.filter(s=>!noMissStore(s)); // Shopee 店没登记也可以开奖
   if(end<t)return true;
   return end===t&&storeList.length>0&&storeList.every(s=>{const sc=byStoreDate[s.id+'_'+t];return sc&&sc.overall_score!=null});}
 function weekDatesOf(start){return [0,1,2,3,4,5,6].map(i=>addDays(start,i));}
@@ -1220,7 +1223,7 @@ function storeWeekStat(byStoreDate,storeId,dates){
   const days=vals.length;
   const avg=days?Math.round(vals.reduce((a,b)=>a+b,0)/days*100)/100:null;
   const missing=dates.filter(d=>{const sc=byStoreDate[storeId+'_'+d];return !(sc&&sc.overall_score!=null);});
-  const t=today(),missedPast=missing.filter(d=>d<t); // 今天还能补，过了今天才算漏登
+  const t=today(),missedPast=noMissStore(stores.find(s=>s.id===storeId))?[]:missing.filter(d=>d<t); // 今天还能补，过了今天才算漏登；Shopee 店不算漏登
   const band=avg==null?'none':avg>=REWARD_THRESHOLD?'good':avg<REWARD_LOW?'bad':'mid';
   return {days,avg,missing,missedPast,band};
 }
@@ -1279,7 +1282,8 @@ function rewardRuleHtml(){
     <div class="rw-rule-grid">
       <div class="g">✅ 本期均分 ≥ ${REWARD_THRESHOLD} → 进入待奖励；周三这家店提款 &gt; ₱${WITHDRAW_MIN.toLocaleString()} → <b>+₱${REWARD_AMOUNT}</b><br><span>Avg ≥ ${REWARD_THRESHOLD} → pending; Wednesday withdrawal &gt; ₱${WITHDRAW_MIN.toLocaleString()} → +₱${REWARD_AMOUNT}</span></div>
       <div class="b">❌ 本期均分 &lt; ${REWARD_LOW} → <b>−₱${REWARD_AMOUNT}</b><br><span>Avg below ${REWARD_LOW} → −₱${REWARD_AMOUNT}</span></div>
-      <div class="b">📅 每天都要登记所有店；哪天有店没登记 → 这天 <b>−₱${REWARD_AMOUNT}</b>（按天算，不按店算；不会失去资格）<br><span>Record all stores every day. Any store missed on a day → −₱${REWARD_AMOUNT} for that day (per day, not per store)</span></div>
+      <div class="b">📅 每天都要登记所有 TikTok 店；哪天有 TikTok 店没登记 → 这天 <b>−₱${REWARD_AMOUNT}</b>（按天算，不按店算；不会失去资格）<br><span>Record all TikTok stores every day. Any TikTok store missed on a day → −₱${REWARD_AMOUNT} for that day (per day, not per store)</span></div>
+      <div class="m">🛒 Shopee 店：有登记的分数照样算均分和奖惩；没登记不算漏登、不扣钱<br><span>Shopee stores: recorded scores count for average and reward/deduction; a missed day is NOT deducted</span></div>
       <div class="m">➖ ${REWARD_LOW} ~ ${REWARD_THRESHOLD} 不奖不扣<br><span>Between ${REWARD_LOW} and ${REWARD_THRESHOLD}: no bonus, no deduction</span></div>
     </div></div>`;
 }
