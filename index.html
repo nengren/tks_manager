@@ -144,6 +144,27 @@ text-align:center;cursor:pointer;transition:all .15s}
 @media(max-width:760px){.exp-cat{grid-template-columns:1fr 90px 50px;}.exp-cat-bar,.exp-cat-pct{display:none}.exp-cat-ok{grid-column:1/-1;justify-self:start}}
 .app-ver{position:fixed;top:8px;right:14px;z-index:50;font-size:.72rem;font-weight:600;color:var(--text3);background:rgba(255,255,255,.85);border:1px solid var(--border);border-radius:6px;padding:2px 8px;pointer-events:none}
 @media print{.app-ver,.app-status{display:none}}
+.as-pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:600;white-space:nowrap}.as-en{font-weight:400;opacity:.8}
+.as-ok{background:var(--ok-bg);color:#047857}.as-bad{background:var(--bad-bg);color:#b91c1c}.as-warn{background:var(--warn-bg);color:#92400e}.as-gr{background:#f1f5f9;color:var(--text2)}
+.as-chip{border:1px solid var(--border);background:#fff;border-radius:16px;padding:4px 12px;font-size:.78rem;cursor:pointer;color:var(--text2)}.as-chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.as-sel{padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.78rem}
+.as-row{cursor:pointer}.as-row:hover td{background:#f0f9ff}.as-table td{vertical-align:middle}
+.as-stores{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.85rem}.as-stores label{text-transform:none;font-weight:400;color:var(--text);margin:0;letter-spacing:0;display:inline-flex;gap:4px;align-items:center}
+.as-now{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:#f8fafc;border-radius:10px;padding:12px;margin:12px 0;font-size:.88rem}
+.as-log{display:flex;gap:12px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:.84rem}.as-log-t{flex:none;width:110px;color:var(--text2);font-size:.78rem}
+.as-scan{position:fixed;inset:0;z-index:400;background:#f1f5f9;overflow:auto;font-size:16px;-webkit-text-size-adjust:100%}
+.as-scan-top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1e293b;color:#fff;padding:12px 16px}
+.as-scan-x{background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:14px}
+.as-scan-body{max-width:480px;margin:0 auto;padding:16px}.as-scan-sub{font-size:13px;color:var(--text2)}.as-scan-top .as-scan-sub{color:#cbd5e1}
+.as-scan input{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin:4px 0 10px}
+.as-cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}.as-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.as-cam-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:14px;padding:20px}
+.as-btn{display:block;width:100%;padding:12px;border:1.5px solid var(--border);background:#fff;border-radius:10px;font-size:15px;font-weight:600;margin-top:8px;cursor:pointer}
+.as-btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.as-btn.big{padding:16px;font-size:18px}
+.as-item{background:#fff;border-radius:12px;padding:16px;margin-bottom:8px}.as-item-code{font-size:26px;font-weight:800}
+.as-rec{background:#f1f5f9;border-radius:10px;padding:12px;margin-top:12px;font-size:16px}
+.as-scan-msg{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}.as-scan-msg.ok{background:var(--ok-bg);color:#047857}
+.as-miss{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.as-miss button{background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:14px;font-weight:700}.as-miss button span{display:block;font-size:11px;font-weight:400;color:var(--text2)}
 .ov-sum{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--text2)}.ov-sum b{color:var(--text)}
 .ov-row{cursor:pointer}.ov-table td{vertical-align:middle}.ov-hot td{background:#fef2f2}.ov-warn td{background:#fffbeb}.ov-row:hover td{background:#f0f9ff}
 .app-status{position:fixed;top:8px;right:128px;z-index:50;display:flex;gap:6px;align-items:center}
@@ -304,7 +325,7 @@ async function swrRepaint(keys){
 }
 // 画一页：画的过程中读数据可以用缓存
 async function paint(id){
-  const render={home:rHome,todos:rTodos,score:rScoreHub,sop:rSOP,lino:rLino,host:rHostLazy,stores:rStores,users:rUsers,expenses:rExpenses}[id];
+  const render={home:rHome,todos:rTodos,score:rScoreHub,sop:rSOP,lino:rLino,host:rHostLazy,assets:rAssetsLazy,stores:rStores,users:rUsers,expenses:rExpenses}[id];
   if(!render)return;
   const m=document.getElementById('mainBody'),useCache=id!=='lino',t0=performance.now(),h0=swrHits;
   swrTouched=false;if(useCache)swrScope++;
@@ -324,7 +345,7 @@ function perfAdd(name,ms,src){const p=perfData();p.req.push({n:name,ms:Math.roun
 function perfPage(tab,ms,cached){const p=perfData();p.page.push({tab,ms:Math.round(ms),c:cached,at:Date.now()});if(p.page.length>100)p.page.splice(0,p.page.length-100);perfSave();perfBtn()}
 function perfBtn(){const b=document.getElementById('perfBtn');if(!b)return;if(!U||U.role!=='admin'){b.style.display='none';return}
   const pg=perfData().page,l=pg[pg.length-1];b.style.display='';b.textContent='⏱ '+(l?(l.ms/1000).toFixed(1)+'s':'');}
-const PERF_TAB={home:'首页 Home',todos:'待办 Todos',score:'分数 Scores',sop:'客服模板 CS',lino:'地板皮革 Linoleum',host:'主播 Host',stores:'店铺 Stores',users:'用户 Users',expenses:'开支 Expenses'};
+const PERF_TAB={home:'首页 Home',todos:'待办 Todos',score:'分数 Scores',sop:'客服模板 CS',lino:'地板皮革 Linoleum',host:'主播 Host',assets:'物料 Equipment',stores:'店铺 Stores',users:'用户 Users',expenses:'开支 Expenses'};
 function perfOpen(){
   const p=perfData(),net=p.req.filter(r=>r.s!=='cache'),by={};
   for(const r of net){const x=by[r.n]=by[r.n]||{n:r.n,c:0,sum:0,max:0,err:0};x.c++;x.sum+=r.ms;x.max=Math.max(x.max,r.ms);if(r.s==='err')x.err++}
@@ -448,7 +469,13 @@ async function initApp(){
   document.getElementById('sfName').textContent=U.display_name;
   document.getElementById('sfRole').textContent=U.role==='admin'?'管理员 Admin':(U.role==='S'?'总负责人 S':(U.role==='secretary'?'秘书 Secretary':'员工 Staff'));
   swrScope++;try{await loadData()}finally{swrScope--} // 店铺/员工名单也先用缓存，后台更新
-  buildNav();perfBtn();go('home');
+  // 手机扫物料贴纸上的二维码打开（网址带 ?a=编号）→ 直接到物料页打开这一件
+  // 秘书手机书签 ?scan=1 → 直接打开盘点扫码页
+  const qs=new URLSearchParams(location.search),aCode=qs.get('a'),aScan=qs.has('scan');
+  if(aCode)window._assetOpenCode=aCode.toUpperCase();
+  if(aScan)window._assetOpenScan=true;
+  if(aCode||aScan){try{history.replaceState(null,'',location.pathname)}catch(e){}currentTab='assets'}
+  buildNav();perfBtn();go(aCode||aScan?'assets':'home');
   // 待办未读红点：登录时查一次；之后只在菲律宾时间 8:00-20:00 每 30 分钟查一次（不用刷新页面）
   updateTodoBadge();
   if(todoCheckTimer)clearInterval(todoCheckTimer);
@@ -472,9 +499,13 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.12-2';
+const APP_VER='V2026.12.19-1';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
+async function rAssetsLazy(el){
+  try{await loadScriptOnce('js/assets.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
+  if(currentTab==='assets')return window.rAssets(el);
+}
 async function rHostLazy(el){
   try{await loadScriptOnce('js/host.js?v='+APP_VER)}catch(e){el.innerHTML='<div class="card" style="color:var(--bad)">❌ 页面加载失败，请刷新 Failed to load, please refresh</div>';return}
   if(currentTab==='host')window.rHost(el);
@@ -538,6 +569,7 @@ function buildNav(){
       {id:'sop',icon:'📝',label:'客服模板 CS Templates'},
       {id:'lino',icon:'🧵',label:'地板皮革 Linoleum'},
       {id:'host',icon:'🎥',label:'主播周表现 Host Weekly'},
+      {id:'assets',icon:'🖥️',label:'物料 Equipment'},
       {id:'stores',icon:'🏪',label:'店铺 Stores'},
     ];
   }else{
@@ -550,6 +582,7 @@ function buildNav(){
       {id:'host',icon:'🎥',label:'主播周表现 Host Weekly'},
     ];
     if(canPw)tabs.push({id:'expenses',icon:'💰',label:'开支登记 Expenses'});
+    tabs.push({id:'assets',icon:'🖥️',label:'物料 Equipment'});
     if(topTier)tabs.push({id:'_sep'},{id:'stores',icon:'🏪',label:'店铺 Stores'},{id:'users',icon:'👥',label:'用户 Users'});
   }
   document.getElementById('sideNav').innerHTML=tabs.map(t=>t.id==='_sep'?'<div class="nav-sep"></div>':
@@ -697,6 +730,11 @@ async function rHome(el){
   const weekStart=cycleOf(t),thisWeek=weekDatesOf(weekStart),lastWeek=weekDatesOf(addDays(weekStart,-7));
   const from=addDays(t,-60);
   const picksP=U.role==='admin'?ensureDailyAuditPicks('admin_audit',2).catch(()=>[]):Promise.resolve([]);
+  // 秘书：本周物料盘点还没做完 → 首页提醒（周一开始新的一周）
+  const asMon=addDays(t,-((new Date(t+'T12:00:00Z').getUTCDay()+6)%7));
+  const assetChkP=U.role==='secretary'?Promise.all([
+    sb.get('tks_assets','select=id&status=in.(in_use,idle,broken)'),
+    sb.get('tks_asset_log','select=asset_id&kind=in.(create,check,check_fix)&created_at=gte.'+encodeURIComponent(asMon+'T00:00:00+08:00'))]).catch(()=>null):Promise.resolve(null);
   const [,scoresR,todosR,noticeR,expR]=await Promise.all([
     loadRewardWeeks().then(()=>null),
     sb.get('tks_scores','select=store_id,record_date,overall_score,audit_flagged_at,audit_image_url,audit_resolved&record_date=gte.'+from).catch(()=>[]),
@@ -756,6 +794,11 @@ async function rHome(el){
     const myIds=ms.map(s=>s.id);
     const audit=scores.filter(s=>myIds.includes(s.store_id)&&s.audit_flagged_at&&!s.audit_image_url&&!s.audit_resolved);
     if(audit.length)actions.push({ic:'📸',zh:`${audit.length} 家店被抽中核查，请上传后台截图`,en:`${audit.length} store(s) picked for check — upload a screenshot`,go:"scoreHubTab='entry';go('score')"});
+  }
+  const asChk=await assetChkP;
+  if(asChk&&Array.isArray(asChk[0])&&Array.isArray(asChk[1])&&asChk[0].length){
+    const seen=new Set(asChk[1].map(x=>x.asset_id)),left=asChk[0].filter(a=>!seen.has(a.id)).length;
+    if(left)actions.push({ic:'🖥️',zh:`本周物料盘点还差 ${left} 件（共 ${asChk[0].length} 件）`,en:`Weekly equipment check: ${left} of ${asChk[0].length} not seen yet`,go:"go('assets')"});
   }
   const allDone=!actions.length&&(!infoMine.length||infoMine.every(i=>i.today));
   if(allDone){
@@ -2473,13 +2516,20 @@ function sopProcessHtml(){
 }
 
 /* ---- STORES ---- */
+// 每家店登在哪些设备上（物料页登记的；表还没建时返回空）
+async function storeDevices(){
+  const a=await sb.get('tks_assets','select=code,holder,store_ids&status=neq.scrapped').catch(()=>[]);
+  const m={};(Array.isArray(a)?a:[]).forEach(x=>(x.store_ids||[]).forEach(s=>{(m[s]=m[s]||[]).push(x)}));return m;
+}
+const devCell=(m,sid)=>(m[sid]||[]).map(x=>`<span class="badge" style="margin:1px 4px 1px 0" title="${esc(x.holder||'')}">📱 ${esc(x.code)}${x.holder?' · '+esc(x.holder):''}</span>`).join('')||'<span style="color:var(--text3)">—</span>';
 async function rStores(el){
-  await loadData();
+  const devP=storeDevices();
+  await loadData();const dev=await devP;
   if(U.role!=='admin'&&U.role!=='S'){
     // 普通员工只读视图：只看店铺名单，不能管理
     let hv=`<div class="main-header"><h1>🏪 店铺列表 Stores</h1><p>Store List（只读 read-only）</p></div>
-      <div class="card"><table class="score-table"><thead><tr><th>店铺名称 Store Name</th><th>类目 Category</th></tr></thead><tbody>
-      ${stores.map(s=>`<tr><td><b>${esc(s.store_name)}</b></td><td>${esc(s.category||'—')}</td></tr>`).join('')}
+      <div class="card"><table class="score-table"><thead><tr><th>店铺名称 Store Name</th><th>类目 Category</th><th>登在哪台设备 Devices</th></tr></thead><tbody>
+      ${stores.map(s=>`<tr><td><b>${esc(s.store_name)}</b></td><td>${esc(s.category||'—')}</td><td>${devCell(dev,s.id)}</td></tr>`).join('')}
       </tbody></table></div>`;
     el.innerHTML=hv;return;
   }
@@ -2495,10 +2545,11 @@ async function rStores(el){
       </div>
     </div>
     <div class="sec-title">店铺列表 Store List (${stores.length})</div><div class="card">
-    <table class="score-table"><thead><tr><th>店铺名称 Store Name</th><th>类目 Category</th><th>负责人 Owner</th><th>操作 Actions</th></tr></thead><tbody>`;
+    <table class="score-table"><thead><tr><th>店铺名称 Store Name</th><th>类目 Category</th><th>负责人 Owner</th><th>登在哪台设备 Devices</th><th>操作 Actions</th></tr></thead><tbody>`;
   for(const s of stores){
     h+=`<tr><td><b>${esc(s.store_name)}</b></td><td>${esc(s.category||'—')}</td>
       <td><select onchange="assignStore('${s.id}',this.value)" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;font-size:.8rem">${staffOpts(s.assigned_to||'')}</select></td>
+      <td>${devCell(dev,s.id)}</td>
       <td><button class="btn btn-ghost btn-sm" onclick="delStore('${s.id}','${esc(s.store_name)}')">🗑️</button></td></tr>`}
   h+='</tbody></table></div>';el.innerHTML=h;
 }
