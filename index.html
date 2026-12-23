@@ -192,7 +192,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .calc-box{background:var(--pri-l);border-radius:8px;padding:12px 16px;font-size:.82rem;color:var(--pri-d);margin:12px 0}
 .detail-toggle{font-size:.8rem;color:var(--pri);cursor:pointer;margin:10px 0;display:inline-block}
 .detail-toggle:hover{text-decoration:underline}
-.toast{position:fixed;top:24px;right:24px;background:var(--sidebar);color:#fff;padding:12px 28px;border-radius:8px;font-size:.85rem;z-index:300;opacity:0;transition:opacity .3s;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.toast{pointer-events:none;position:fixed;top:24px;right:24px;background:var(--sidebar);color:#fff;padding:12px 28px;border-radius:8px;font-size:.85rem;z-index:300;opacity:0;transition:opacity .3s;box-shadow:0 4px 20px rgba(0,0,0,.2)}
 .toast.show{opacity:1}
 /* TODOS */
 .todo-item{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:10px;transition:box-shadow .15s}
@@ -238,13 +238,52 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .sidebar{width:200px}.main{padding:20px}
 .stats-row,.quick-actions{grid-template-columns:repeat(2,1fr)}
 .form-row-3,.form-row-4{grid-template-columns:1fr 1fr}}
+/* ===== 节日装饰 FEST（每年 12/22–1/1 自动出现；图案和仓库工具 nrwarehouse-tools 一样）=====
+   所有装饰都 pointer-events:none，不挡点击；只在 body.fest-xmas / body.fest-newyear 时出现，关掉后页面和原来一样 */
+.fest-lights{display:none;height:34px;pointer-events:none;position:relative;z-index:40}
+.fest-lights::before{content:"";position:absolute;inset:0;animation:festTwinkle 2.4s ease-in-out infinite}
+body.fest-xmas .fest-lights,body.fest-newyear .fest-lights{display:block}
+body.fest-xmas .fest-lights{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2234%22%3E%3Cpath d=%22M-2 4 Q60 30 122 4%22 fill=%22none%22 stroke=%22%231b5e20%22 stroke-width=%2210%22 stroke-dasharray=%222 2%22/%3E%3Cpath d=%22M-2 4 Q60 30 122 4%22 fill=%22none%22 stroke=%22%232e7d32%22 stroke-width=%226%22/%3E%3Crect x=%2228.0%22 y=%2214.75%22 width=%224%22 height=%223.5%22 rx=%221%22 fill=%22%238d8d8d%22/%3E%3Cellipse cx=%2230.0%22 cy=%2222.75%22 rx=%224%22 ry=%225.5%22 fill=%22%23e53935%22/%3E%3Cellipse cx=%2228.7%22 cy=%2220.75%22 rx=%221.2%22 ry=%222%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3Crect x=%2258.0%22 y=%2218.0%22 width=%224%22 height=%223.5%22 rx=%221%22 fill=%22%238d8d8d%22/%3E%3Cellipse cx=%2260.0%22 cy=%2226.0%22 rx=%224%22 ry=%225.5%22 fill=%22%23fbc02d%22/%3E%3Cellipse cx=%2258.7%22 cy=%2224.0%22 rx=%221.2%22 ry=%222%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3Crect x=%2288.0%22 y=%2214.75%22 width=%224%22 height=%223.5%22 rx=%221%22 fill=%22%238d8d8d%22/%3E%3Cellipse cx=%2290.0%22 cy=%2222.75%22 rx=%224%22 ry=%225.5%22 fill=%22%231e88e5%22/%3E%3Cellipse cx=%2288.7%22 cy=%2220.75%22 rx=%221.2%22 ry=%222%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/svg%3E") 0 0/120px 34px repeat-x}
+body.fest-xmas .fest-lights::before{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2234%22%3E%3Ccircle cx=%2230.0%22 cy=%2222.75%22 r=%229%22 fill=%22%23e53935%22 opacity=%22.35%22/%3E%3Ccircle cx=%2260.0%22 cy=%2226.0%22 r=%229%22 fill=%22%23fbc02d%22 opacity=%22.35%22/%3E%3Ccircle cx=%2290.0%22 cy=%2222.75%22 r=%229%22 fill=%22%231e88e5%22 opacity=%22.35%22/%3E%3C/svg%3E") 0 0/120px 34px repeat-x}
+body.fest-newyear .fest-lights{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2234%22%3E%3Cpath d=%22M-2 4 Q60 30 122 4%22 fill=%22none%22 stroke=%22%23f9a825%22 stroke-width=%226%22 stroke-dasharray=%221.5 1.5%22/%3E%3Cpath d=%22M-2 4 Q60 30 122 4%22 fill=%22none%22 stroke=%22%23ffd54f%22 stroke-width=%222.5%22/%3E%3Cline x1=%2230.0%22 y1=%2213.75%22 x2=%2230.0%22 y2=%2216.75%22 stroke=%22%23b8860b%22/%3E%3Crect x=%2227.0%22 y=%2216.75%22 width=%226%22 height=%222%22 fill=%22%23f9a825%22/%3E%3Cellipse cx=%2230.0%22 cy=%2224.75%22 rx=%227%22 ry=%226%22 fill=%22%23d32f2f%22/%3E%3Cpath d=%22M27.0 19.75 Q30.0 24.75 27.0 29.75 M33.0 19.75 Q30.0 24.75 33.0 29.75%22 stroke=%22%23ffca28%22 fill=%22none%22 stroke-width=%22.8%22/%3E%3Crect x=%2227.0%22 y=%2229.75%22 width=%226%22 height=%222%22 fill=%22%23f9a825%22/%3E%3Cline x1=%2230.0%22 y1=%2231.75%22 x2=%2230.0%22 y2=%2236.75%22 stroke=%22%23f9a825%22 stroke-width=%221.5%22/%3E%3Cline x1=%2290.0%22 y1=%2213.75%22 x2=%2290.0%22 y2=%2216.75%22 stroke=%22%23b8860b%22/%3E%3Crect x=%2287.0%22 y=%2216.75%22 width=%226%22 height=%222%22 fill=%22%23f9a825%22/%3E%3Cellipse cx=%2290.0%22 cy=%2224.75%22 rx=%227%22 ry=%226%22 fill=%22%23d32f2f%22/%3E%3Cpath d=%22M87.0 19.75 Q90.0 24.75 87.0 29.75 M93.0 19.75 Q90.0 24.75 93.0 29.75%22 stroke=%22%23ffca28%22 fill=%22none%22 stroke-width=%22.8%22/%3E%3Crect x=%2287.0%22 y=%2229.75%22 width=%226%22 height=%222%22 fill=%22%23f9a825%22/%3E%3Cline x1=%2290.0%22 y1=%2231.75%22 x2=%2290.0%22 y2=%2236.75%22 stroke=%22%23f9a825%22 stroke-width=%221.5%22/%3E%3Ccircle cx=%2260%22 cy=%2223.0%22 r=%224%22 fill=%22%23fbc02d%22/%3E%3Ccircle cx=%2258.8%22 cy=%2221.8%22 r=%221.2%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/svg%3E") 0 0/120px 34px repeat-x}
+body.fest-newyear .fest-lights::before{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2234%22%3E%3Ccircle cx=%2230%22 cy=%2227%22 r=%2210%22 fill=%22%23ff7043%22 opacity=%22.3%22/%3E%3Ccircle cx=%2290%22 cy=%2227%22 r=%2210%22 fill=%22%23ff7043%22 opacity=%22.3%22/%3E%3Ccircle cx=%2260%22 cy=%2223%22 r=%227%22 fill=%22%23ffd54f%22 opacity=%22.45%22/%3E%3C/svg%3E") 0 0/120px 34px repeat-x}
+.fest-lights{margin:-28px -36px 12px}
+@media(max-width:900px){.fest-lights{margin:-20px -20px 12px}}
+body.fest-xmas .main{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%22220%22%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.22%22%3E%3Cline x1=%2230%22 y1=%2234%22 x2=%2230%22 y2=%2246%22 transform=%22rotate(0 30 40)%22/%3E%3Cline x1=%2230%22 y1=%2234%22 x2=%2230%22 y2=%2246%22 transform=%22rotate(60 30 40)%22/%3E%3Cline x1=%2230%22 y1=%2234%22 x2=%2230%22 y2=%2246%22 transform=%22rotate(120 30 40)%22/%3E%3C/g%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.18%22%3E%3Cline x1=%22150%22 y1=%2221%22 x2=%22150%22 y2=%2229%22 transform=%22rotate(0 150 25)%22/%3E%3Cline x1=%22150%22 y1=%2221%22 x2=%22150%22 y2=%2229%22 transform=%22rotate(60 150 25)%22/%3E%3Cline x1=%22150%22 y1=%2221%22 x2=%22150%22 y2=%2229%22 transform=%22rotate(120 150 25)%22/%3E%3C/g%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.16%22%3E%3Cline x1=%22100%22 y1=%22113%22 x2=%22100%22 y2=%22127%22 transform=%22rotate(0 100 120)%22/%3E%3Cline x1=%22100%22 y1=%22113%22 x2=%22100%22 y2=%22127%22 transform=%22rotate(60 100 120)%22/%3E%3Cline x1=%22100%22 y1=%22113%22 x2=%22100%22 y2=%22127%22 transform=%22rotate(120 100 120)%22/%3E%3C/g%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.2%22%3E%3Cline x1=%22195%22 y1=%22145%22 x2=%22195%22 y2=%22155%22 transform=%22rotate(0 195 150)%22/%3E%3Cline x1=%22195%22 y1=%22145%22 x2=%22195%22 y2=%22155%22 transform=%22rotate(60 195 150)%22/%3E%3Cline x1=%22195%22 y1=%22145%22 x2=%22195%22 y2=%22155%22 transform=%22rotate(120 195 150)%22/%3E%3C/g%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.18%22%3E%3Cline x1=%2240%22 y1=%22181%22 x2=%2240%22 y2=%22189%22 transform=%22rotate(0 40 185)%22/%3E%3Cline x1=%2240%22 y1=%22181%22 x2=%2240%22 y2=%22189%22 transform=%22rotate(60 40 185)%22/%3E%3Cline x1=%2240%22 y1=%22181%22 x2=%2240%22 y2=%22189%22 transform=%22rotate(120 40 185)%22/%3E%3C/g%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.2%22%3E%3Cline x1=%22160%22 y1=%22197%22 x2=%22160%22 y2=%22203%22 transform=%22rotate(0 160 200)%22/%3E%3Cline x1=%22160%22 y1=%22197%22 x2=%22160%22 y2=%22203%22 transform=%22rotate(60 160 200)%22/%3E%3Cline x1=%22160%22 y1=%22197%22 x2=%22160%22 y2=%22203%22 transform=%22rotate(120 160 200)%22/%3E%3C/g%3E%3Cg stroke=%22%2390a4ae%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.18%22%3E%3Cline x1=%2275%22 y1=%2272%22 x2=%2275%22 y2=%2278%22 transform=%22rotate(0 75 75)%22/%3E%3Cline x1=%2275%22 y1=%2272%22 x2=%2275%22 y2=%2278%22 transform=%22rotate(60 75 75)%22/%3E%3Cline x1=%2275%22 y1=%2272%22 x2=%2275%22 y2=%2278%22 transform=%22rotate(120 75 75)%22/%3E%3C/g%3E%3C/svg%3E");background-size:220px 220px}
+body.fest-newyear .main{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%22220%22%3E%3Cg stroke=%22%23f9a825%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.35%22%3E%3Cline x1=%2225%22 y1=%2240%22 x2=%2235%22 y2=%2240%22/%3E%3Cline x1=%2230%22 y1=%2235%22 x2=%2230%22 y2=%2245%22/%3E%3C/g%3E%3Cg stroke=%22%23e53935%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.25%22%3E%3Cline x1=%22147%22 y1=%2225%22 x2=%22153%22 y2=%2225%22/%3E%3Cline x1=%22150%22 y1=%2222%22 x2=%22150%22 y2=%2228%22/%3E%3C/g%3E%3Cg stroke=%22%23f9a825%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.28%22%3E%3Cline x1=%2294%22 y1=%22120%22 x2=%22106%22 y2=%22120%22/%3E%3Cline x1=%22100%22 y1=%22114%22 x2=%22100%22 y2=%22126%22/%3E%3C/g%3E%3Cg stroke=%22%23e53935%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.25%22%3E%3Cline x1=%22191%22 y1=%22150%22 x2=%22199%22 y2=%22150%22/%3E%3Cline x1=%22195%22 y1=%22146%22 x2=%22195%22 y2=%22154%22/%3E%3C/g%3E%3Cg stroke=%22%23f9a825%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.3%22%3E%3Cline x1=%2237%22 y1=%22185%22 x2=%2243%22 y2=%22185%22/%3E%3Cline x1=%2240%22 y1=%22182%22 x2=%2240%22 y2=%22188%22/%3E%3C/g%3E%3Cg stroke=%22%23f9a825%22 stroke-width=%221.2%22 stroke-linecap=%22round%22 opacity=%220.3%22%3E%3Cline x1=%22157%22 y1=%22200%22 x2=%22163%22 y2=%22200%22/%3E%3Cline x1=%22160%22 y1=%22197%22 x2=%22160%22 y2=%22203%22/%3E%3C/g%3E%3C/svg%3E");background-size:220px 220px}
+body.fest-xmas .sidebar-brand,body.fest-newyear .sidebar-brand{position:relative;padding-bottom:24px}
+body.fest-xmas .sidebar-brand{background:linear-gradient(160deg,#1b5e20,#2e7d32 60%,#388e3c);border-bottom:none}
+body.fest-newyear .sidebar-brand{background:linear-gradient(160deg,#b71c1c,#d32f2f);border-bottom:none}
+body.fest-newyear .sidebar-brand h2{color:#ffe082}
+body.fest-xmas .sidebar-brand p{color:rgba(255,255,255,.8)}body.fest-newyear .sidebar-brand p{color:rgba(255,236,179,.85)}
+body.fest-xmas .sidebar-brand::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:10px;pointer-events:none;background:radial-gradient(circle at 9px 12px,#fff 9px,transparent 9.5px) 0 0/18px 10px repeat-x}
+body.fest-newyear .sidebar-brand::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;background:repeating-linear-gradient(90deg,#ffca28 0 8px,#f57f17 8px 16px)}
+body.fest-xmas .main-header h1::after,body.fest-newyear .main-header h1::after{content:"";display:inline-block;vertical-align:middle;margin-left:10px;pointer-events:none}
+body.fest-xmas .main-header h1::after{width:26px;height:20px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2226%22 height=%2220%22 viewBox=%220 0 26 20%22%3E%3Cpath d=%22M12 12 C8 4 2 6 1 2 C4 4 6 1 8 4 C9 2 11 5 12 12Z%22 fill=%22%232e7d32%22/%3E%3Cpath d=%22M14 12 C18 4 24 6 25 2 C22 4 20 1 18 4 C17 2 15 5 14 12Z%22 fill=%22%23388e3c%22/%3E%3Ccircle cx=%2211%22 cy=%2214%22 r=%223%22 fill=%22%23d32f2f%22/%3E%3Ccircle cx=%2216%22 cy=%2214%22 r=%223%22 fill=%22%23e53935%22/%3E%3Ccircle cx=%2213.5%22 cy=%2210.5%22 r=%223%22 fill=%22%23c62828%22/%3E%3Ccircle cx=%2210%22 cy=%2213%22 r=%22.9%22 fill=%22%23fff%22 opacity=%22.7%22/%3E%3C/svg%3E") center/contain no-repeat}
+body.fest-newyear .main-header h1::after{width:20px;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2226%22 viewBox=%220 0 20 26%22%3E%3Cline x1=%2210%22 y1=%220%22 x2=%2210%22 y2=%223%22 stroke=%22%23b8860b%22/%3E%3Crect x=%226%22 y=%223%22 width=%228%22 height=%222.5%22 fill=%22%23f9a825%22/%3E%3Cellipse cx=%2210%22 cy=%2212%22 rx=%229%22 ry=%227.5%22 fill=%22%23d32f2f%22/%3E%3Cpath d=%22M6 5.5 Q10 12 6 18.5 M14 5.5 Q10 12 14 18.5 M10 4.5 V19.5%22 stroke=%22%23ffca28%22 fill=%22none%22 stroke-width=%22.8%22/%3E%3Crect x=%226%22 y=%2218.5%22 width=%228%22 height=%222.5%22 fill=%22%23f9a825%22/%3E%3Cpath d=%22M8 21 V26 M10 21 V26 M12 21 V26%22 stroke=%22%23f9a825%22/%3E%3C/svg%3E") center/contain no-repeat}
+.fest-scene{display:none;pointer-events:none;padding:0 10px 4px;flex-shrink:0}.fest-scene svg{display:block;width:100%;height:auto}
+body.fest-xmas .fest-scene,body.fest-newyear .fest-scene{display:block}
+.fest-scene.fest-hide{display:none!important}
+@media (max-height:700px){.fest-scene{display:none!important}}
+.fest-banner{display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:10px;margin:0 0 16px;font-size:.95rem}
+.fest-banner span{flex:1}.fest-banner .fz{font-size:.75rem;color:var(--text2);margin-left:6px}
+body.fest-xmas .fest-banner.on,body.fest-newyear .fest-banner.on{display:flex}
+body.fest-xmas .fest-banner{background:linear-gradient(90deg,#fdecea,#e8f5e9);border:1px solid #f5c6c2}
+body.fest-newyear .fest-banner{background:linear-gradient(90deg,#fff8e1,#fff3e0);border:1px solid #ffe0a3}
+.fest-x{border:none;background:none;font-size:20px;line-height:1;color:var(--text3);cursor:pointer;padding:0 4px}.fest-x:hover{color:var(--text)}
+.fest-toggle{display:none;margin-top:10px;font-size:.75rem;color:rgba(255,255,255,.7);cursor:pointer;line-height:1.3}.fest-toggle:hover{color:#fff}.fest-toggle .zh{display:block;font-size:.66rem;color:rgba(255,255,255,.45)}
+.fest-toggle.on{display:block}
+.fest-fx,#festSnow{position:fixed;inset:0;pointer-events:none;z-index:2000}#festSnow{z-index:0}
+#loginPage{position:relative}#loginPage .login-box{position:relative;z-index:1}
+@media (prefers-reduced-motion: reduce){.fest-lights::before{animation:none!important}}
+@keyframes festTwinkle{50%{opacity:.55}}
 </style>
 </head>
 <body>
 
 <div id="loginPage">
 <div class="login-box">
-<h1>&#x1F3EA; Online Store Manager</h1>
+<h1 class="fest-logo">&#x1F3EA; Online Store Manager</h1>
 <p class="sub">店铺管理系统 &middot; Store Management System</p>
 <div class="fg"><label>用户名 Username</label><input type="text" id="loginUser" autocomplete="username" autocapitalize="off"></div>
 <div class="fg"><label>密码 Password</label><input type="password" id="loginPass" autocomplete="current-password"></div>
@@ -256,15 +295,17 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 <div id="app">
 <div class="app-wrap">
 <aside class="sidebar">
-<div class="sidebar-brand"><h2>&#x1F3EA; TK Store</h2><p>Store Management System</p></div>
+<div class="sidebar-brand"><h2 class="fest-logo">&#x1F3EA; TK Store</h2><p>Store Management System</p></div>
 <nav class="sidebar-nav" id="sideNav"></nav>
+<div class="fest-scene" id="festScene"></div>
 <div class="sidebar-footer">
 <div class="sf-name" id="sfName"></div>
 <div class="sf-role" id="sfRole"></div>
 <button onclick="doLogout()">退出登录 Logout</button>
+<div class="fest-toggle" id="festToggle" onclick="FEST.togglePersonal()"></div>
 </div>
 </aside>
-<div class="main"><div id="mainBody"></div></div>
+<div class="main"><div class="fest-lights"></div><div class="fest-banner" id="festBanner"></div><div id="mainBody"></div></div>
 <div class="app-ver" id="appVer"></div>
 <div class="app-status"><span class="swr-pill" id="swrPill"></span><button class="perf-btn" id="perfBtn" style="display:none" onclick="perfOpen()" title="速度记录 Speed log"></button></div>
 </div>
@@ -431,7 +472,9 @@ const myStoreOpts=(sel='')=>'<option value="">-- 选择店铺 Select Store --</o
 const staffOpts=(sel='')=>'<option value="">-- 未指派 Unassigned --</option>'+staffList.map(s=>'<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+s.display_name+'</option>').join('');
 const staffName=id=>{if(!id)return '—';const s=staffList.find(x=>x.id===id);return s?s.display_name:'—'};
 function trend(c,p){if(c==null||p==null)return '';const d=+(c-p).toFixed(2);if(d>0)return ' <span style="color:var(--ok);font-size:.68rem;font-weight:700">↑+'+d+'</span>';if(d<0)return ' <span style="color:var(--bad);font-size:.68rem;font-weight:700">↓'+d+'</span>';return ' <span style="color:var(--text3);font-size:.68rem">→</span>'}
-function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);
+  // 节日季：保存 / 新增 / 导入 / 审核 成功 → 放一次彩带或烟花（复制、选图片这种小事不放）
+  if(/^✅/.test(m)&&/保存|新增|添加|登记|导入|创建|审核|确认完成|Saved|Added|Imported|Created|Approved/.test(m)&&!/复制|Copied|选好图片/.test(m))FEST.celebrate()}
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function timeAgo(ts){
   if(!ts)return '';
@@ -460,12 +503,105 @@ function doLogout(){
   document.getElementById('loginPage').style.display='flex';
   document.getElementById('loginPass').value='';
   document.getElementById('loginErr').textContent='';
+  FEST.startSnow();
 }
+/* =============================================================
+   🎄🎆 节日装饰 FEST（每年自动，不用改代码）
+   - 菲律宾时间 12/22–12/26 圣诞，12/27–1/1 新年，1/2 起全部消失
+   - 管理员在「用户 Users」页选：自动 / 强制圣诞 / 强制新年 / 关闭（存数据库 tks_settings，对所有人生效）
+   - 每个人左下角可以关掉，只影响自己这台电脑；下一个节日季自动恢复为开
+   - 横幅 × 只关今天；飘雪只在登录页；保存/导入成功放一次彩带或烟花（约 1.2 秒）
+   - 电脑开了「减少动态效果」就不闪不动；所有装饰不挡点击
+   做法和日期规则跟仓库工具 nrwarehouse-tools 的 FEST 一样
+   ============================================================= */
+const FEST=(()=>{
+  const LS_OFF='tks_fest_off',LS_BANNER='tks_fest_banner',LS_MODE='tks_fest_mode';
+  let mode='auto',tick=null,snowRaf=null,lastFx=0,curPhase=null;
+  // 菲律宾时间的年月日时分（不管电脑设成什么时区）
+  function mnl(d=new Date()){const o={};new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).forEach(p=>o[p.type]=p.value);
+    return {y:+o.year,m:+o.month,d:+o.day,ymd:o.year+'-'+o.month+'-'+o.day}}
+  const seasonKey=()=>{const t=mnl();return String(t.m===1?t.y-1:t.y)}; // 12 月算当年，1/1 算上一年的季
+  function datePhase(){const t=mnl();
+    if(t.m===12&&t.d>=22&&t.d<=26)return 'xmas';
+    if((t.m===12&&t.d>=27)||(t.m===1&&t.d===1))return 'newyear';
+    return null}
+  const adminPhase=md=>md==='off'?null:(md==='xmas'||md==='newyear')?md:datePhase();
+  const personalOff=()=>{try{return localStorage.getItem(LS_OFF)===seasonKey()}catch(e){return false}};
+  const reduceMotion=()=>!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const nextYear=()=>{const t=mnl();return t.m===1?t.y:t.y+1};
+  // Logo：节日季把 🏪 换成 🎄/🎆；平时还原成原来的 HTML（一个字都不动）
+  function setLogos(ph){document.querySelectorAll('.fest-logo').forEach(el=>{if(el._orig==null)el._orig=el.innerHTML;
+    el.innerHTML=ph?el._orig.replace('🏪',ph==='xmas'?'🎄':'🎆'):el._orig})}
+  function setScene(ph){const el=document.getElementById('festScene');if(!el)return;const y=nextYear();
+    el.innerHTML=ph==='xmas'?`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 118"><ellipse cx="105" cy="112" rx="115" ry="16" fill="#fff"/><ellipse cx="105" cy="110" rx="100" ry="10" fill="#eef4f8"/><rect x="64" y="92" width="10" height="12" fill="#6d4c41"/><polygon points="69,14 44,52 94,52" fill="#2e7d32"/><polygon points="69,34 38,76 100,76" fill="#388e3c"/><polygon points="69,56 32,98 106,98" fill="#2e7d32"/><path d="M50 46 Q69 54 88 44 M44 70 Q69 80 94 68 M40 92 Q69 102 100 90" stroke="#fbc02d" stroke-width="1.6" fill="none"/><circle cx="58" cy="44" r="3" fill="#e53935"/><circle cx="80" cy="48" r="3" fill="#1e88e5"/><circle cx="52" cy="66" r="3" fill="#fbc02d"/><circle cx="74" cy="72" r="3" fill="#e53935"/><circle cx="90" cy="64" r="3" fill="#ab47bc"/><circle cx="48" cy="90" r="3" fill="#1e88e5"/><circle cx="66" cy="94" r="3" fill="#fbc02d"/><circle cx="92" cy="88" r="3" fill="#e53935"/><polygon points="69,4 72,11 79,11 73.5,15.5 75.5,22.5 69,18.5 62.5,22.5 64.5,15.5 59,11 66,11" fill="#fbc02d"/><rect x="96" y="90" width="20" height="16" fill="#e53935"/><rect x="104" y="90" width="4" height="16" fill="#fbc02d"/><rect x="96" y="96" width="20" height="4" fill="#fbc02d"/><path d="M106 90 q-6 -7 -8 0 M106 90 q6 -7 8 0" stroke="#fbc02d" stroke-width="2" fill="none"/><rect x="30" y="96" width="16" height="12" fill="#1e88e5"/><rect x="36" y="96" width="4" height="12" fill="#fff"/><circle cx="160" cy="92" r="15" fill="#fff" stroke="#cfd8dc"/><circle cx="160" cy="68" r="11" fill="#fff" stroke="#cfd8dc"/><rect x="149" y="54" width="22" height="3" fill="#37474f"/><rect x="153" y="42" width="14" height="13" fill="#37474f"/><rect x="153" y="51" width="14" height="2.5" fill="#e53935"/><circle cx="156" cy="66" r="1.4" fill="#263238"/><circle cx="164" cy="66" r="1.4" fill="#263238"/><polygon points="160,69 170,71 160,72" fill="#ff7043"/><path d="M149 78 h22 v4 h-22z M166 80 v12 h4 v-12z" fill="#e53935"/><circle cx="160" cy="88" r="1.5" fill="#263238"/><circle cx="160" cy="95" r="1.5" fill="#263238"/><line x1="146" y1="88" x2="132" y2="78" stroke="#6d4c41" stroke-width="2"/><line x1="174" y1="88" x2="188" y2="78" stroke="#6d4c41" stroke-width="2"/><g fill="#fff" opacity=".9"><circle cx="20" cy="20" r="2"/><circle cx="120" cy="12" r="1.6"/><circle cx="190" cy="30" r="2"/><circle cx="130" cy="44" r="1.4"/><circle cx="14" cy="60" r="1.6"/></g></svg>`:ph==='newyear'?`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 118"><g stroke="#f9a825" stroke-width="2" stroke-linecap="round"><line x1="157.7" y1="30.0" x2="172.0" y2="30.0"/><line x1="156.6683956091402" y1="33.85" x2="169.05255888325766" y2="41.0"/><line x1="153.85" y1="36.66839560914018" x2="161.0" y2="49.052558883257646"/><line x1="150.0" y1="37.7" x2="150.0" y2="52.0"/><line x1="146.15" y1="36.66839560914018" x2="139.0" y2="49.05255888325765"/><line x1="143.3316043908598" y1="33.85" x2="130.94744111674234" y2="41.0"/><line x1="142.3" y1="30.0" x2="128.0" y2="30.000000000000004"/><line x1="143.3316043908598" y1="26.150000000000002" x2="130.94744111674234" y2="19.000000000000007"/><line x1="146.15" y1="23.331604390859823" x2="139.0" y2="10.947441116742354"/><line x1="150.0" y1="22.3" x2="150.0" y2="8.0"/><line x1="153.85" y1="23.331604390859823" x2="161.0" y2="10.94744111674235"/><line x1="156.66839560914016" y1="26.15" x2="169.05255888325763" y2="18.99999999999999"/></g><g stroke="#e53935" stroke-width="2" stroke-linecap="round"><line x1="190.9" y1="58.0" x2="200.0" y2="58.0"/><line x1="190.24352447854375" y1="60.45" x2="198.12435565298213" y2="65.0"/><line x1="188.45" y1="62.24352447854375" x2="193.0" y2="70.12435565298215"/><line x1="186.0" y1="62.9" x2="186.0" y2="72.0"/><line x1="183.55" y1="62.24352447854375" x2="179.0" y2="70.12435565298215"/><line x1="181.75647552145625" y1="60.45" x2="173.87564434701787" y2="65.0"/><line x1="181.1" y1="58.0" x2="172.0" y2="58.0"/><line x1="181.75647552145625" y1="55.550000000000004" x2="173.87564434701787" y2="51.0"/><line x1="183.55" y1="53.75647552145625" x2="179.0" y2="45.87564434701786"/><line x1="186.0" y1="53.1" x2="186.0" y2="44.0"/><line x1="188.45" y1="53.75647552145625" x2="193.0" y2="45.87564434701786"/><line x1="190.24352447854375" y1="55.55" x2="198.12435565298213" y2="50.99999999999999"/></g><g stroke="#ffb300" stroke-width="2" stroke-linecap="round"><line x1="124.2" y1="62.0" x2="132.0" y2="62.0"/><line x1="123.63730669589464" y1="64.1" x2="130.39230484541326" y2="68.0"/><line x1="122.1" y1="65.63730669589464" x2="126.0" y2="72.39230484541326"/><line x1="120.0" y1="66.2" x2="120.0" y2="74.0"/><line x1="117.9" y1="65.63730669589464" x2="114.0" y2="72.39230484541326"/><line x1="116.36269330410536" y1="64.1" x2="109.60769515458674" y2="68.0"/><line x1="115.8" y1="62.0" x2="108.0" y2="62.0"/><line x1="116.36269330410536" y1="59.9" x2="109.60769515458674" y2="56.0"/><line x1="117.9" y1="58.362693304105356" x2="114.0" y2="51.607695154586736"/><line x1="120.0" y1="57.8" x2="120.0" y2="50.0"/><line x1="122.1" y1="58.362693304105356" x2="126.0" y2="51.607695154586736"/><line x1="123.63730669589464" y1="59.9" x2="130.39230484541326" y2="55.99999999999999"/></g><g transform="translate(32 22) scale(1)"><line x1="0" y1="-30" x2="0" y2="0" stroke="#b8860b" stroke-width="1"/><rect x="-7" y="0" width="14" height="4" fill="#f9a825"/><ellipse cx="0" cy="16" rx="16" ry="13" fill="#d32f2f"/><path d="M-7 4 Q0 16 -7 28 M7 4 Q0 16 7 28 M0 3 V29" stroke="#ffca28" fill="none" stroke-width="1.2"/><rect x="-7" y="28" width="14" height="4" fill="#f9a825"/><path d="M-3 32 V42 M0 32 V44 M3 32 V42" stroke="#f9a825" stroke-width="1.4"/></g><g transform="translate(72 30) scale(0.8)"><line x1="0" y1="-30" x2="0" y2="0" stroke="#b8860b" stroke-width="1"/><rect x="-7" y="0" width="14" height="4" fill="#f9a825"/><ellipse cx="0" cy="16" rx="16" ry="13" fill="#d32f2f"/><path d="M-7 4 Q0 16 -7 28 M7 4 Q0 16 7 28 M0 3 V29" stroke="#ffca28" fill="none" stroke-width="1.2"/><rect x="-7" y="28" width="14" height="4" fill="#f9a825"/><path d="M-3 32 V42 M0 32 V44 M3 32 V42" stroke="#f9a825" stroke-width="1.4"/></g><text x="105" y="108" text-anchor="middle" font-family="Georgia,serif" font-size="30" font-weight="700" fill="#c62828">${y}</text></svg>`:'';fit()}
+  // 屏幕不够高、菜单要滚动时，左下角场景自动藏起来，不挤菜单
+  function fit(){const sc=document.getElementById('festScene'),nav=document.getElementById('sideNav');if(!sc||!nav)return;
+    sc.classList.remove('fest-hide');if(!curPhase)return;
+    if(nav.scrollHeight>nav.clientHeight+2)sc.classList.add('fest-hide')}
+  function bannerText(ph){
+    if(ph==='xmas')return '🎄 <b>Merry Christmas!</b> <span class="fz">圣诞快乐 · Maligayang Pasko!</span>';
+    const y=nextYear();let s=`🎆 <b>Happy New Year ${y}!</b> <span class="fz">新年快乐 · Manigong Bagong Taon!</span>`;
+    const t=mnl();
+    if(t.m===12&&t.d===31){const ms=Math.max(0,Date.UTC(y,0,1)-8*3600000-Date.now()),h=Math.floor(ms/3600000),mi=Math.floor(ms%3600000/60000);
+      s+=` <b>· ${y} in ${h}h ${mi}m</b> <span class="fz">距 ${y} 还有 ${h} 小时 ${mi} 分</span>`}
+    return s}
+  function apply(md){
+    if(md!==undefined){mode=md||'auto';try{localStorage.setItem(LS_MODE,mode)}catch(e){}}
+    const ap=adminPhase(mode),ph=personalOff()?null:ap;curPhase=ph;
+    document.body.classList.toggle('fest-xmas',ph==='xmas');document.body.classList.toggle('fest-newyear',ph==='newyear');
+    setLogos(ph);setScene(ph);
+    const tg=document.getElementById('festToggle');
+    if(tg){tg.classList.toggle('on',!!ap);tg.innerHTML=personalOff()?'✨ Decorations: Off<span class="zh">节日装饰：关（点击打开）</span>':'✨ Decorations: On<span class="zh">节日装饰：开（点击关闭）</span>'}
+    const b=document.getElementById('festBanner');let closed=false;try{closed=localStorage.getItem(LS_BANNER)===mnl().ymd}catch(e){}
+    if(b){if(ph&&!closed){b.innerHTML=`<span>${bannerText(ph)}</span><button class="fest-x" onclick="FEST.closeBannerToday()" title="今天不再显示 Hide for today">×</button>`;b.classList.add('on')}else{b.classList.remove('on');b.innerHTML=''}}
+    // 每分钟：更新倒计时；过了零点（比如 1/2）自动换主题或消失
+    clearInterval(tick);
+    if(ap||mode==='auto')tick=setInterval(()=>{const now=personalOff()?null:adminPhase(mode);if(now!==curPhase){apply();return}
+      const bb=document.getElementById('festBanner');if(curPhase==='newyear'&&bb&&bb.classList.contains('on'))bb.querySelector('span').innerHTML=bannerText('newyear')},60000);
+    return ph}
+  function closeBannerToday(){try{localStorage.setItem(LS_BANNER,mnl().ymd)}catch(e){}const b=document.getElementById('festBanner');if(b){b.classList.remove('on');b.innerHTML=''}}
+  function togglePersonal(){try{if(personalOff())localStorage.removeItem(LS_OFF);else localStorage.setItem(LS_OFF,seasonKey())}catch(e){}return apply()}
+  // 登录页飘雪（工作页面不飘）
+  function startSnow(){stopSnow();let md='auto';try{md=localStorage.getItem(LS_MODE)||'auto'}catch(e){}
+    const ph=personalOff()?null:adminPhase(md);setLogos(ph);
+    const lp=document.getElementById('loginPage');if(!lp||!ph||reduceMotion())return;
+    const cv=document.createElement('canvas');cv.id='festSnow';lp.appendChild(cv);const ctx=cv.getContext('2d');
+    const fitc=()=>{cv.width=innerWidth;cv.height=innerHeight};fitc();window.addEventListener('resize',fitc);startSnow._fit=fitc;
+    const fl=Array.from({length:60},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:1+Math.random()*2.5,s:.4+Math.random()*.9,w:Math.random()*Math.PI*2}));
+    const col=ph==='xmas'?'rgba(220,235,255,0.85)':'rgba(255,214,100,0.85)';
+    const step=()=>{ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=col;
+      fl.forEach(f=>{f.y+=f.s;f.w+=.01;f.x+=Math.sin(f.w)*.4;if(f.y>cv.height+5){f.y=-5;f.x=Math.random()*cv.width}ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill()});
+      snowRaf=requestAnimationFrame(step)};step()}
+  function stopSnow(){if(snowRaf)cancelAnimationFrame(snowRaf);snowRaf=null;if(startSnow._fit)window.removeEventListener('resize',startSnow._fit);const cv=document.getElementById('festSnow');if(cv)cv.remove()}
+  // 保存/导入成功：圣诞撒彩带、新年放烟花，约 1.2 秒，不挡点击；4 秒内最多一次
+  function celebrate(){if(!curPhase||reduceMotion())return;const now=Date.now();if(now-lastFx<4000)return;lastFx=now;
+    const cv=document.createElement('canvas');cv.className='fest-fx';cv.width=innerWidth;cv.height=innerHeight;document.body.appendChild(cv);
+    const ctx=cv.getContext('2d'),P=[];
+    if(curPhase==='xmas'){const c=['#e53935','#2e7d32','#ffffff','#fbc02d'];
+      for(let i=0;i<140;i++)P.push({x:Math.random()*cv.width,y:-20-Math.random()*200,vx:(Math.random()-.5)*2,vy:3+Math.random()*4,c:c[i%4],s:4+Math.random()*5,a:Math.random()*6})}
+    else{const c=['#f9a825','#ffd54f','#ff7043','#ffffff'];
+      [[.25,.3],[.5,.22],[.75,.32]].forEach(([fx,fy],k)=>{for(let i=0;i<50;i++){const g=Math.PI*2*i/50,sp=2+Math.random()*3;P.push({x:cv.width*fx,y:cv.height*fy,vx:Math.cos(g)*sp,vy:Math.sin(g)*sp,c:c[(i+k)%4],s:3,a:0,fw:true})}})}
+    const t0=performance.now();
+    const step=n=>{const t=n-t0;ctx.clearRect(0,0,cv.width,cv.height);ctx.globalAlpha=Math.max(0,1-t/1200);
+      P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.fw){p.vy+=.05;p.vx*=.98}p.a+=.1;ctx.fillStyle=p.c;
+        if(p.fw){ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,Math.PI*2);ctx.fill()}else{ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);ctx.restore()}});
+      if(t<1200)requestAnimationFrame(step);else cv.remove()};
+    requestAnimationFrame(step)}
+  // 登录后：先用这台电脑上次的设置马上显示，再读数据库里管理员的设置（表还没建也不会报错，按「自动」）
+  async function load(){let md='auto';try{md=localStorage.getItem(LS_MODE)||'auto'}catch(e){}apply(md);
+    try{const r=await sb.get('tks_settings','key=eq.festive_mode&select=value',true);if(Array.isArray(r)&&r[0]&&typeof r[0].value==='string')apply(r[0].value);else if(Array.isArray(r))apply('auto')}catch(e){}}
+  async function save(md){const r=await sb.upsert('tks_settings',{key:'festive_mode',value:md});if(!Array.isArray(r))throw new Error((r&&r.message)||'save failed');apply(md);return r}
+  const getMode=()=>mode;
+  window.addEventListener('resize',()=>fit());
+  return {apply,load,save,getMode,closeBannerToday,togglePersonal,startSnow,stopSnow,celebrate,fit,datePhase,adminPhase,phase:()=>curPhase};
+})();
+
 function autoLogin(){const s=sessionStorage.getItem('tks_u');if(s)try{U=JSON.parse(s);initApp()}catch(e){}}
 
 async function initApp(){
   document.getElementById('loginPage').style.display='none';
   document.getElementById('app').style.display='block';
+  FEST.stopSnow();FEST.load(); // 节日装饰：不等它，先显示页面
   document.getElementById('sfName').textContent=U.display_name;
   document.getElementById('sfRole').textContent=U.role==='admin'?'管理员 Admin':(U.role==='S'?'总负责人 S':(U.role==='secretary'?'秘书 Secretary':'员工 Staff'));
   swrScope++;try{await loadData()}finally{swrScope--} // 店铺/员工名单也先用缓存，后台更新
@@ -499,7 +635,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.19-1';
+const APP_VER='V2026.12.23-1';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -587,6 +723,7 @@ function buildNav(){
   }
   document.getElementById('sideNav').innerHTML=tabs.map(t=>t.id==='_sep'?'<div class="nav-sep"></div>':
     `<button class="nav-item${t.id===currentTab?' active':''}" id="nav_${t.id}" onclick="go('${t.id}')"><span class="ni">${t.icon}</span>${t.label}</button>`).join('');
+  FEST.fit();
   applyTodoBadge();
 }
 function applyTodoBadge(){
@@ -2321,7 +2458,7 @@ async function linoImport(file){
     say(`✅ 完成 Done：${list.length} 行地板皮革（${dates[0]} ~ ${dates[dates.length-1]}，重复的已自动忽略）· 跳过非地板皮革 ${skipped} 行、Shopee ${shopee} 行`
       +(newStores.length?`<br>🆕 新店铺 New stores: ${newStores.map(esc).join('、')}`:'')
       +(newSkus.length?`<br>🆕 新 SKU（请补图片和价格）New SKUs: ${newSkus.map(esc).join('、')}`:''));
-    await linoLoad();setTimeout(()=>linoRenderData().then(()=>{const l=document.getElementById('linoImportLog');if(l)l.innerHTML=`✅ 完成 Done：${list.length} 行 rows（${dates[0]} ~ ${dates[dates.length-1]}）`}),1500);
+    await linoLoad();setTimeout(()=>linoRenderData().then(()=>{const l=document.getElementById('linoImportLog');if(l)l.innerHTML=`✅ 完成 Done：${list.length} 行 rows（${dates[0]} ~ ${dates[dates.length-1]}）`;FEST.celebrate()}),1500);
   }catch(e){say('❌ 导入失败 Import failed: '+esc(e.message||String(e)))}
 }
 async function linoMakeThumbs(){
@@ -2562,10 +2699,24 @@ async function delStore(id,name){if(!confirm('删除 Delete "'+name+'"？\n⚠�
   await sb.del('tks_stores',{id});await loadData();rStores(document.getElementById('mainBody'));toast('🗑️ 已删除 Deleted');}
 
 /* ---- USERS ---- */
+// 节日装饰设置（只有 admin）：对所有人生效
+function festSettingCard(){const md=FEST.getMode(),ap=FEST.adminPhase(md);
+  const opt=(v,en,zh)=>`<option value="${v}" ${md===v?'selected':''}>${en} · ${zh}</option>`;
+  return `<div class="card"><h3>🎄 Festive decorations <span style="font-size:.78rem;color:var(--text2);font-weight:400">节日装饰（对所有人生效）</span></h3>
+    <div class="hm-sub" style="margin:4px 0 12px">Auto: Christmas 12/22–12/26, New Year 12/27–1/1, off from 1/2 (Philippine time) · 自动：圣诞 12/22–26，新年 12/27–1/1，1/2 起自动消失（菲律宾时间）</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <select id="festModeSel" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:.88rem">
+        ${opt('auto','Auto (default)','自动（默认）')}${opt('xmas','Force Christmas','强制圣诞')}${opt('newyear','Force New Year','强制新年')}${opt('off','Off','关闭')}</select>
+      <button class="btn btn-pri btn-sm" style="width:auto" onclick="festSaveMode()">💾 Save 保存</button>
+      <span class="hm-sub">Now 现在：${ap==='xmas'?'🎄 Christmas 圣诞':ap==='newyear'?'🎆 New Year 新年':'— Off 无装饰'}</span></div></div>`}
+async function festSaveMode(){const v=document.getElementById('festModeSel').value;
+  try{await FEST.save(v);toast('✅ 已设置 Saved');rUsers(document.getElementById('mainBody'))}
+  catch(e){toast('❌ 保存失败，请先在 Supabase 运行 sql/2026-12-23_festive.sql · Save failed: '+e.message)}}
 async function rUsers(el){
   const r=await sb.rpc('tks_list_users',{p_admin_id:U.id});const users=r.success?r.users:[];
   const roleOpt=(cur)=>['staff','secretary','S','admin'].map(v=>`<option value="${v}" ${v===cur?'selected':''}>${({staff:'Staff 员工',secretary:'Secretary 秘书',S:'S 总负责人',admin:'Admin 管理员'})[v]}</option>`).join('');
   let h=`<div class="main-header"><h1>👥 用户管理 Users</h1><p>User Management</p></div>
+    ${U.role==='admin'?festSettingCard():''}
     <div class="card"><h3>➕ 创建新用户 Create User</h3>
       <div class="form-row" style="margin-top:14px">
         <div class="fg"><label>用户名 Username *</label><input type="text" id="nuName" autocapitalize="off"></div>
@@ -2623,6 +2774,7 @@ async function chgPw(){const o=document.getElementById('cpOld').value,n=document
 
 document.getElementById('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 document.getElementById('loginUser').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginPass').focus();});
+FEST.startSnow(); // 登录页飘雪（节日季才有）
 autoLogin();
 </script>
 </body>

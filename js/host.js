@@ -372,6 +372,7 @@ window.hostImport=async function(){
     }
     const c=calc(rec);
     say(`✅ 导入成功 Imported：<b>${esc(week_key)}</b> · ${a.sessions} 场 sessions${a.impressions?'':' · <span style="color:#b45309">这个文件没有曝光数据，漏斗分析会不完整 No impressions in this file</span>'} · ${c.hrs.toFixed(1)} 小时 h · 净GMV ₱${fmtP(c.net)} · GMV/H ₱${fmtP(c.gmvH)}${cf?' · 退单 ₱'+fmtP(a.cancel):''}`);
+    if(window.FEST)FEST.celebrate(); // 节日季：导入成功放一次彩带/烟花
     document.getElementById('hiLive').value='';document.getElementById('hiCancel').value='';
     hostWeek=week_key;await load();
   }catch(e){say('❌ 导入失败 Import failed: '+esc(e.message||String(e)))}
