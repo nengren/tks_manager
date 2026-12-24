@@ -145,6 +145,7 @@ text-align:center;cursor:pointer;transition:all .15s}
 @media(max-width:760px){.exp-cat{grid-template-columns:1fr 90px 50px;}.exp-cat-bar,.exp-cat-pct{display:none}.exp-cat-ok{grid-column:1/-1;justify-self:start}}
 .app-ver{position:fixed;top:8px;right:14px;z-index:50;font-size:.72rem;font-weight:600;color:var(--text3);background:rgba(255,255,255,.85);border:1px solid var(--border);border-radius:6px;padding:2px 8px;pointer-events:none}
 @media print{.app-ver,.app-status{display:none}}
+.sort-th{cursor:pointer;user-select:none;white-space:nowrap}.sort-th:hover{color:var(--pri)}.sort-th.on{color:var(--pri)}.sort-ar{font-size:.7rem;opacity:.7}
 .sc-audit{margin-top:16px;border:2px dashed #fb923c;background:#fff7ed;border-radius:12px;padding:14px 16px;outline:none}
 .sc-audit-how{margin:10px 0;font-size:.85rem;line-height:1.9}.sc-audit-how span,.sc-audit-prev span{color:var(--text2);font-size:.78rem;margin-left:4px}
 .sc-audit kbd{background:#fff;border:1px solid #d1d5db;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:.78rem;font-family:inherit}
@@ -645,7 +646,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.24-3';
+const APP_VER='V2026.12.24-4';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -1683,23 +1684,37 @@ async function rScoreHub(el){
 }
 
 /* ---- SCORES ---- */
+/* 全部店铺最新分数：店铺 / 总分 / 日期 三列可以点表头排序。
+   默认按店铺（和录入下拉框一样：tk#1、tk#2…，Shopee 排后面）；
+   点「总分」先低分在上（再点高分在上）；点「日期」先最旧的在上（＝今天还没登记的排最上面，再点反过来） */
+let latestData=null,latestSort={k:'store',dir:1};
+function latestSortBy(k){latestSort=latestSort.k===k?{k,dir:-latestSort.dir}:{k,dir:1};const box=document.getElementById('latestTbl');if(box&&latestData)box.innerHTML=latestTableHtml()}
+function latestTableHtml(){
+  const {latest,prev,list}=latestData,order=sortStoresForPick(list),pos={};order.forEach((s,i)=>pos[s.id]=i);
+  const {k,dir}=latestSort,ov=s=>latest[s.id]?.overall_score??null,dt=s=>latest[s.id]?.record_date||'';
+  const rows=order.slice().sort((a,b)=>{let c=0;
+    if(k==='overall'){const x=ov(a),y=ov(b);c=x==null&&y==null?0:x==null?-1:y==null?1:x-y} // 没分数的算最低
+    else if(k==='date')c=dt(a)<dt(b)?-1:dt(a)>dt(b)?1:0;
+    return c*dir||pos[a.id]-pos[b.id]});
+  const th=(key,label)=>`<th class="sort-th${k===key?' on':''}" onclick="latestSortBy('${key}')" title="点击排序 Click to sort">${label} <span class="sort-ar">${k===key?(dir===1?'▲':'▼'):'↕'}</span></th>`;
+  let h=`<table class="score-table" style="margin-top:12px"><thead><tr>${th('store','店铺 Store')}<th>负责人 Owner</th>${th('overall','总分 Overall')}<th>趋势 Trend</th><th>产品 Product 70%</th><th>物流 Fulfill 15%</th><th>客服 Service 15%</th><th>差评 Neg. %</th><th>12H%</th>${th('date','日期 Date')}</tr></thead><tbody>`;
+  for(const s of rows){const sc=latest[s.id]||{};const pv=prev[s.id];
+    h+=`<tr><td><b>${esc(s.store_name)}</b></td><td>${s.assigned_to?staffName(s.assigned_to):'<span style="color:var(--text3)">未指派 Unassigned</span>'}</td><td class="${sColor(sc.overall_score)}"><b>${sc.overall_score??'-'}</b></td>
+      <td>${pv?trend(sc.overall_score,pv.overall_score):'—'}</td>
+      <td class="${sColor(sc.product_satisfaction)}">${sc.product_satisfaction??'-'}${pv?trend(sc.product_satisfaction,pv.product_satisfaction):''}</td>
+      <td class="${sColor(sc.fulfillment)}">${sc.fulfillment??'-'}${pv?trend(sc.fulfillment,pv.fulfillment):''}</td>
+      <td class="${sColor(sc.customer_service)}">${sc.customer_service??'-'}${pv?trend(sc.customer_service,pv.customer_service):''}</td>
+      <td>${sc.negative_review_rate??'-'}</td><td>${sc.response_rate_12h??'-'}</td>
+      <td style="color:var(--text3)">${sc.record_date?sc.record_date.slice(5):'—'}</td></tr>`}
+  return h+'</tbody></table>';
+}
 async function rScore(el){
   const allScores=await sb.get('tks_scores','order=record_date.desc&limit=200');
   const latest={},prev={};if(Array.isArray(allScores))allScores.forEach(s=>{if(!latest[s.store_id])latest[s.store_id]=s;else if(!prev[s.store_id])prev[s.store_id]=s});
   let h=scoreHubNavHtml();
   if(Object.keys(latest).length>0){
-    h+='<div class="card"><h3>📈 全部店铺最新分数 All Stores Latest</h3><table class="score-table" style="margin-top:12px"><thead><tr><th>店铺 Store</th><th>负责人 Owner</th><th>总分 Overall</th><th>趋势 Trend</th><th>产品 Product 70%</th><th>物流 Fulfill 15%</th><th>客服 Service 15%</th><th>差评 Neg. %</th><th>12H%</th><th>日期 Date</th></tr></thead><tbody>';
-    const visibleStores=isTop()?stores:myStores();
-    const ranked=visibleStores.filter(s=>latest[s.id]).sort((a,b)=>(latest[b.id].overall_score??-1)-(latest[a.id].overall_score??-1));
-    for(const s of ranked){const sc=latest[s.id];const pv=prev[s.id];
-      h+=`<tr><td><b>${esc(s.store_name)}</b></td><td>${s.assigned_to?staffName(s.assigned_to):'<span style="color:var(--text3)">未指派 Unassigned</span>'}</td><td class="${sColor(sc.overall_score)}"><b>${sc.overall_score??'-'}</b></td>
-        <td>${pv?trend(sc.overall_score,pv.overall_score):'—'}</td>
-        <td class="${sColor(sc.product_satisfaction)}">${sc.product_satisfaction??'-'}${pv?trend(sc.product_satisfaction,pv.product_satisfaction):''}</td>
-        <td class="${sColor(sc.fulfillment)}">${sc.fulfillment??'-'}${pv?trend(sc.fulfillment,pv.fulfillment):''}</td>
-        <td class="${sColor(sc.customer_service)}">${sc.customer_service??'-'}${pv?trend(sc.customer_service,pv.customer_service):''}</td>
-        <td>${sc.negative_review_rate??'-'}</td><td>${sc.response_rate_12h??'-'}</td>
-        <td style="color:var(--text3)">${sc.record_date?.slice(5)}</td></tr>`}
-    h+='</tbody></table></div>';}
+    latestData={latest,prev,list:(isTop()?stores:myStores())};
+    h+='<div class="card"><h3>📈 全部店铺最新分数 All Stores Latest</h3><div id="latestTbl">'+latestTableHtml()+'</div></div>';}
   h+=`<div class="card"><h3>➕ 录入分数 Record Score</h3>
     <div class="form-row" style="margin-top:16px">
       <div class="fg"><label>店铺 Store *</label><select id="scStore" onchange="loadHistory();shotZone()">${isTop()?storeOpts():myStoreOpts()}</select></div>
