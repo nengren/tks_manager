@@ -645,7 +645,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.24-2';
+const APP_VER='V2026.12.24-3';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -1702,7 +1702,7 @@ async function rScore(el){
     h+='</tbody></table></div>';}
   h+=`<div class="card"><h3>➕ 录入分数 Record Score</h3>
     <div class="form-row" style="margin-top:16px">
-      <div class="fg"><label>店铺 Store *</label><select id="scStore" onchange="loadHistory();scAuditCheck()">${isTop()?storeOpts():myStoreOpts()}</select></div>
+      <div class="fg"><label>店铺 Store *</label><select id="scStore" onchange="loadHistory();shotZone()">${isTop()?storeOpts():myStoreOpts()}</select></div>
       <div class="fg"><label>日期 Date${isTop()?'':' <span style="font-weight:400;text-transform:none;color:var(--text3)">（只能登记今天，不能补登 Today only, no backfilling）</span>'}</label><input type="date" id="scDate" value="${today()}"${isTop()?'':' disabled'}></div>
     </div>
     <div class="sec-title">主要分数 Main Scores (0-5)</div>
@@ -1713,7 +1713,7 @@ async function rScore(el){
       <div class="fg"><label>客服 Service</label><input type="number" id="sS" min="0" max="5" step="0.1" oninput="calcSc()"></div>
     </div>
     <div class="calc-box" id="calcBox">填入三项分数自动计算 Auto-calculates from 3 scores</div>
-    <div id="scAudit"></div>
+    <div id="scShot"></div>
     <button class="btn btn-pri" onclick="saveSc()" style="margin-top:16px;max-width:300px">💾 保存分数 Save Score</button>
   </div><div id="exemptBox"></div><div id="scoreHist"></div>`;
   el.innerHTML=h;
@@ -1789,10 +1789,15 @@ async function saveSc(){
   const date=document.getElementById('scDate').value||today();
   if(!isTop()&&date!==today()){toast('只能登记今天的分数，不能补登 You can only record today\'s score');return}
   const newScore=parseFloat(document.getElementById('sO').value)||null;
-  if(scAuditNeed&&!scAuditFile){toast('📸 这家店今天被抽中，请先粘贴后台截图 Please paste the backend screenshot first');const z=document.getElementById('scAuditZone');if(z){z.scrollIntoView({behavior:'smooth',block:'center'});z.classList.add('sc-audit-shake');setTimeout(()=>z.classList.remove('sc-audit-shake'),600)}return}
-  let auditUrl=null;
-  if(scAuditNeed&&scAuditFile){toast('📤 截图上传中 Uploading screenshot…');
-    try{auditUrl=await uploadImage(scAuditFile,'score_audit')}catch(e){toast('❌ 截图上传失败，请再试 Screenshot upload failed: '+e.message);return}}
+  const P=parseFloat(document.getElementById('sP').value),F=parseFloat(document.getElementById('sF').value),S=parseFloat(document.getElementById('sS').value);
+  if(shot&&shot.need&&!shot.file){toast('📸 请先粘贴后台分数截图 Please paste the score screenshot first');const z=document.getElementById('scShotZone');if(z){z.scrollIntoView({behavior:'smooth',block:'center'});z.classList.add('sc-audit-shake');setTimeout(()=>z.classList.remove('sc-audit-shake'),600)}return}
+  if(shot&&shot.busy){toast('⏳ 还在识别截图，请稍等 Still reading the screenshot…');return}
+  // 总分和三项算出来的差超过 0.1：提醒员工再看一眼（不挡保存）
+  if(shot&&shot.file&&newScore!=null&&!isNaN(P+F+S)){const ex=shotExpect(P,F,S);
+    if(Math.abs(ex-newScore)>0.1001&&!confirm(`总分 ${newScore} 和三个分项算出来的 ${ex} 差得比较多，请再看一眼后台的总分。\nOverall ${newScore} differs from ${ex} calculated from the 3 scores. Please double-check.\n\n确定照填的保存？ Save anyway?`))return}
+  let shotUrl=null;
+  if(shot&&shot.file){toast('📤 截图上传中 Uploading screenshot…');
+    try{shotUrl=await uploadImage(shot.file,'score_audit')}catch(e){toast('❌ 截图上传失败，请再试 Screenshot upload failed: '+e.message);return}}
   // 已有记录且分数变了 → 记一条修改留痕（客服自己看不到，admin/S能看）
   try{
     const existingArr=await sb.get('tks_scores','store_id=eq.'+sid+'&record_date=eq.'+date,true);
@@ -1805,12 +1810,15 @@ async function saveSc(){
   }catch(e){}
   const d={store_id:sid,record_date:date,
     overall_score:newScore,
-    product_satisfaction:parseFloat(document.getElementById('sP').value)||null,
-    fulfillment:parseFloat(document.getElementById('sF').value)||null,
-    customer_service:parseFloat(document.getElementById('sS').value)||null,
+    product_satisfaction:isNaN(P)?null:P,
+    fulfillment:isNaN(F)?null:F,
+    customer_service:isNaN(S)?null:S,
     recorded_by:U.id};
-  if(auditUrl){d.audit_flagged_at=new Date().toISOString();d.audit_image_url=auditUrl}
-  try{const r=await sb.upsertOn('tks_scores','store_id,record_date',d);
+  if(shotUrl){const c=await shotCheck(sid,date,d);d.audit_image_url=shotUrl;d.audit_flagged_at=new Date().toISOString();d.shot_flag=c.flag;d.shot_ocr=c.ocr;d.shot_hash=shot.hash;d.shot_key=c.key;
+    if(c.ocr.red.includes('dup'))toast('⚠️ 这张截图以前用过，请截今天的 This screenshot was used before');}
+  try{let r=await sb.upsertOn('tks_scores','store_id,record_date',d);
+    // 数据库还没加识别结果的列（SQL 没运行）：去掉这几列再存一次，分数照样能保存
+    if(!Array.isArray(r)&&r&&/shot_/.test(String(r.message||''))){delete d.shot_flag;delete d.shot_ocr;delete d.shot_hash;delete d.shot_key;r=await sb.upsertOn('tks_scores','store_id,record_date',d)}
     if(Array.isArray(r)&&r.length>0){
       toast('✅ 分数已保存 Score saved!');
       rScore(document.getElementById('mainBody'));
@@ -1818,47 +1826,108 @@ async function saveSc(){
     else toast('❌ 保存失败 Save failed: '+(r.message||''));
   }catch(e){toast('❌ 网络错误 Network error')}
 }
-/* ---- 抽查截图（V2026.12.24-2）----
-   每天随机抽 2 家店（tks_score_audit_picks kind=staff_audit）。员工登记今天这两家店的分数时，
-   必须同时附一张后台分数截图（可以直接 Ctrl+V / Cmd+V 粘贴），没截图保存不了。
-   没登记 = 漏登（照原规则扣钱）。admin/S 在「周度看板」的截图墙扫一眼，不用逐条核实 */
-let scAuditNeed=false,scAuditFile=null,scAuditHas=false;
-async function scAuditCheck(){
-  const box=document.getElementById('scAudit');if(!box)return;
-  scAuditNeed=false;scAuditFile=null;scAuditHas=false;box.innerHTML='';
-  const sid=document.getElementById('scStore').value,date=(document.getElementById('scDate')||{}).value||today();
-  if(!sid||isTop()||date!==today())return; // admin/S 不用附截图
-  const picks=await ensureDailyAuditPicks('staff_audit',2).catch(()=>[]);
-  if(document.getElementById('scStore').value!==sid||!picks.includes(sid))return;
-  const ex=await sb.get('tks_scores','store_id=eq.'+sid+'&record_date=eq.'+date+'&select=audit_image_url',true).catch(()=>null);
-  scAuditHas=!!(Array.isArray(ex)&&ex[0]&&ex[0].audit_image_url);scAuditNeed=!scAuditHas;
-  box.innerHTML=`<div class="sc-audit" id="scAuditZone" tabindex="0">
-    <div style="font-weight:700;color:#9a3412">📸 Screenshot needed — this store was picked today <span style="font-weight:500;font-size:.8rem">今天这家店被抽中，要附一张后台分数截图才能保存</span></div>
-    ${scAuditHas?'<div style="color:var(--ok);font-weight:600;margin-top:6px">✅ Already uploaded today <span style="font-size:.8rem;font-weight:400">今天已经传过截图了，可以直接保存</span></div>':`
+/* ---- 分数截图 + 自动识别（V2026.12.24-3）----
+   TikTok 店：员工截后台分数页最上面一块（Last updated 日期 + 三个分项那一行），Ctrl+V 粘贴。
+   工具在浏览器里认字（Tesseract.js，粘贴时才下载，约 7MB，之后有缓存），自动填三个分项；员工只手填总分。
+   保存时核对，只有 admin 在周度看板看得到结果：
+     红 = 总分和三项按 70/15/15 算的差超过 0.1 · 分项和截图不一样 · 截图日期不是今天/昨天 · 同一张图以前用过
+     灰 = 没认出分数 · 截图里没有日期
+   员工没截图保存不了（admin/S 可以不附）；Shopee 店照旧手填；截图只留 15 天，分数永久保留 */
+const OCR_LIB='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const OCR_OPT={workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'};
+let shot=null; // {need,file,hash,ocr:{p,f,s,date}|null,busy}
+let ocrWorkerP=null;
+function ocrWorker(){if(!ocrWorkerP)ocrWorkerP=loadScriptOnce(OCR_LIB).then(()=>Tesseract.createWorker('eng',1,OCR_OPT)).catch(e=>{ocrWorkerP=null;throw e});return ocrWorkerP}
+// 从识别出来的文字里找：三个分项 + Last updated 日期（"49" 这种漏了小数点的按 4.9 算）
+function shotParse(txt){
+  const t=String(txt||'').replace(/\s+/g,' ');
+  const num=x=>{if(!x)return null;x=x.replace(',','.');let v=/^\d\.\d$/.test(x)?+x:/^\d\d$/.test(x)?+(x[0]+'.'+x[1]):/^\d$/.test(x)?+x:null;return v!=null&&v>=0&&v<=5?v:null};
+  const g=re=>{const m=t.match(re);return m?num(m[1]):null};
+  let p=g(/satisf\w*\s*:?\s*(\d[.,]?\d?)(?![\d%])/i),f=g(/fulfil+ment\s*:?\s*(\d[.,]?\d?)(?![\d%])/i),sv=g(/customer\s*service\s*:?\s*(\d[.,]?\d?)(?![\d%])/i);
+  if(p==null||f==null||sv==null){ // 三项没全认出：如果图里正好有 3 个「x.x / 5.0」（只截了下面三张卡片），按左→右当作 产品/物流/客服；否则一个都不填
+    const m=[...t.matchAll(/(\d[.,]?\d)\s*\/\s*5[.,]?0/g)].map(x=>num(x[1]));
+    if(m.length===3&&m.every(v=>v!=null))[p,f,sv]=m;else p=f=sv=null}
+  const pm=t.match(/than\s*(\d{1,3})\s*%\s*of\s*peers/i);
+  const dm=t.match(/updated\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+  const date=dm?`${dm[3]}-${dm[1].padStart(2,'0')}-${dm[2].padStart(2,'0')}`:null;
+  return {p,f,s:sv,date,peers:pm?+pm[1]:null};
+}
+// 店铺账号名：店铺页填的 TikTok 账号名；没填就用店名去掉「tk#数字」那部分（比如 tk#4 smarttools → smarttools）
+const shotNorm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function shotHandle(st){return st.tiktok_handle||String(st.store_name||'').replace(/^\s*tk\s*#\s*\d+\s*/i,'').trim()}
+// 截图里认出来的是哪家店：'this' 这家 / 'other' 别家 / null 没认出店名
+function shotStoreOf(raw,sid){const t=shotNorm(raw);
+  const hit=stores.filter(st=>!noMissStore(st)).filter(st=>{const h=shotNorm(shotHandle(st));return h.length>=4&&t.includes(h)});
+  if(hit.some(st=>st.id===sid))return 'this';return hit.length?'other':null}
+const shotExpect=(p,f,sv)=>Math.round((p*0.7+f*0.15+sv*0.15)*10)/10;
+async function shotZone(){
+  const box=document.getElementById('scShot');if(!box)return;shot=null;box.innerHTML='';
+  const sid=document.getElementById('scStore').value,st=stores.find(x=>x.id===sid);
+  if(!st||noMissStore(st))return; // Shopee 店照旧手填
+  shot={need:!isTop(),file:null,hash:null,ocr:null,busy:false};
+  box.innerHTML=`<div class="sc-audit" id="scShotZone">
+    <div style="font-weight:700;color:#9a3412">📸 Paste the TikTok score screenshot <span style="font-weight:500;font-size:.8rem">粘贴 TikTok 后台分数截图${shot.need?'（必须 required）':'（可选 optional）'}，三个分项会自动填好</span></div>
     <div class="sc-audit-how">
-      <div><b>1.</b> Open the TikTok backend score page <span>打开 TikTok 后台的店铺分数页面</span></div>
-      <div><b>2.</b> Windows: press <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> · Mac: press <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>, then drag over the score <span>按快捷键，框住分数那一块</span></div>
-      <div><b>3.</b> Come back here and press <kbd>Ctrl</kbd>+<kbd>V</kbd> (Mac: <kbd>Cmd</kbd>+<kbd>V</kbd>) <span>回到这里按粘贴</span></div>
+      <div><b>1.</b> Open TikTok Seller Center → Shop Performance Score <span>打开 TikTok 后台的店铺分数页面</span></div>
+      <div><b>2.</b> Windows <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> · Mac <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>: capture the <b>full width</b>, from the <b>black top bar (with the shop name on the right)</b> down to the <b>"Product satisfaction … Customer service"</b> line <span>整个宽度都框住：从最上面黑色那条（右上角有店铺账号名）开始，到「Product satisfaction … Customer service」那一行</span></div>
+      <div><b>3.</b> Come back and press <kbd>Ctrl</kbd>+<kbd>V</kbd> (Mac <kbd>Cmd</kbd>+<kbd>V</kbd>) <span>回到这里按粘贴</span></div>
     </div>
-    <div id="scAuditPrev" class="sc-audit-prev">Paste here, or <label style="color:var(--pri);cursor:pointer;text-decoration:underline">choose a file<input type="file" accept="image/*" style="display:none" onchange="scAuditSet(this.files[0])"></label> <span>在这里粘贴，或选一张图片</span></div>`}
+    <div id="scShotPrev" class="sc-audit-prev">Paste here, or <label style="color:var(--pri);cursor:pointer;text-decoration:underline">choose a file<input type="file" accept="image/*" style="display:none" onchange="shotSet(this.files[0])"></label> <span>在这里粘贴，或选一张图片</span></div>
+    <div class="hm-sub" style="margin-top:8px">Overall: type it yourself from the big number <span>总分请照后台最大那个数字自己填</span></div>
   </div>`;
 }
-function scAuditSet(f){if(!f||!/^image\//.test(f.type)){toast('请粘贴或选择图片 Please paste or choose an image');return}
-  scAuditFile=f;const pv=document.getElementById('scAuditPrev');if(!pv)return;
-  pv.innerHTML=`<img src="${URL.createObjectURL(f)}" style="max-height:160px;max-width:100%;border-radius:6px;display:block;margin:0 auto 6px"><div style="color:var(--ok);font-weight:600">✅ Screenshot ready — now click Save <span style="font-weight:400;font-size:.8rem">截图好了，点保存</span></div>`}
-// 抽中时：在页面任何地方按 Ctrl+V / Cmd+V 都能粘贴截图
-document.addEventListener('paste',e=>{if(!scAuditNeed||!document.getElementById('scAuditZone'))return;
+async function shotSet(f){
+  if(!shot)return;
+  if(!f||!/^image\//.test(f.type)){toast('请粘贴或选择图片 Please paste or choose an image');return}
+  shot.file=f;shot.ocr=null;shot.busy=true;
+  const pv=document.getElementById('scShotPrev');const msg=h=>{const m=document.getElementById('scShotMsg');if(m)m.innerHTML=h};
+  if(pv)pv.innerHTML=`<img src="${URL.createObjectURL(f)}" style="max-height:140px;max-width:100%;border-radius:6px;display:block;margin:0 auto 8px"><div id="scShotMsg">⏳ 正在识别分数… Reading the scores…<div class="hm-sub">第一次要下载识字组件，可能要十几秒 · First time may take a few seconds</div></div>`;
+  try{const buf=await f.arrayBuffer();const hb=await crypto.subtle.digest('SHA-256',buf);shot.hash=[...new Uint8Array(hb)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){shot.hash=null}
+  try{
+    const w=await ocrWorker();
+    const img=await createImageBitmap(f),k=img.width<1000?3:img.width<1600?2:1,cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;
+    const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(img,0,0,cv.width,cv.height);
+    const {data}=await w.recognize(cv);
+    // 第二遍：颜色反过来再认一次，最上面黑底白字的店铺账号名才认得出
+    const iv=document.createElement('canvas');iv.width=cv.width;iv.height=cv.height;const ix=iv.getContext('2d');ix.filter='grayscale(1) invert(1)';ix.drawImage(cv,0,0);
+    const inv=await w.recognize(iv);
+    if(shot.file!==f)return;
+    const o=shotParse(data.text);o.raw=(data.text+' '+inv.data.text).replace(/\s+/g,' ').slice(0,1500);shot.ocr=o;
+    const sid=document.getElementById('scStore').value,who=shotStoreOf(o.raw,sid);o.store=who;
+    const ok=o.p!=null&&o.f!=null&&o.s!=null;
+    if(ok){document.getElementById('sP').value=o.p;document.getElementById('sF').value=o.f;document.getElementById('sS').value=o.s;calcSc()}
+    const t=today(),fresh=o.date&&(o.date===t||o.date===addDays(t,-1));
+    msg((ok?`<div style="color:var(--ok);font-weight:600">✅ 已自动填好 Filled in：产品 Product ${o.p} · 物流 Fulfill ${o.f} · 客服 Service ${o.s}</div><div class="hm-sub">请自己填总分 Now type the Overall score, then Save</div>`
+      :`<div style="color:#b45309;font-weight:600">⚠️ 没认出分数，请自己填三个分项 Could not read the scores — please type them</div><div class="hm-sub">可以截清楚一点再粘贴一次 You can also paste a clearer screenshot</div>`)
+      +(who==='other'?`<div style="color:#b45309;font-size:.82rem;margin-top:4px">⚠️ 截图里的店名不是这家店，请检查选的店对不对 · The shop name in the screenshot is not this store</div>`:'')
+      +(o.date&&!fresh?`<div style="color:#b45309;font-size:.82rem;margin-top:4px">⚠️ 截图日期是 ${o.date.slice(5)}，不是最新的，请刷新后台再截 · Screenshot date is ${o.date.slice(5)}, please refresh and capture again</div>`:''));
+  }catch(e){if(shot&&shot.file===f)msg(`<div style="color:#b45309;font-weight:600">⚠️ 识字组件加载失败，请自己填三个分项 OCR failed to load — please type the scores</div>`)}
+  finally{if(shot&&shot.file===f)shot.busy=false}
+}
+// 在页面任何地方按 Ctrl+V / Cmd+V 都能粘贴截图
+document.addEventListener('paste',e=>{if(!shot||!document.getElementById('scShotZone'))return;
   const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type&&i.type.startsWith('image/'));
-  if(it){e.preventDefault();scAuditSet(it.getAsFile())}});
-async function ensureDailyAuditPicks(kind,count){
-  const d=today();
-  let existing=await sb.get('tks_score_audit_picks','pick_date=eq.'+d+'&kind=eq.'+kind,true); // 读完可能要写，直接读服务器
-  if(Array.isArray(existing)&&existing.length>0)return existing.map(x=>x.store_id);
-  const pool=stores.filter(s=>s.assigned_to);
-  const shuffled=[...pool].sort(()=>Math.random()-0.5);
-  const picks=shuffled.slice(0,Math.min(count,shuffled.length));
-  if(picks.length){await sb.post('tks_score_audit_picks',picks.map(s=>({pick_date:d,store_id:s.id,kind})));}
-  return picks.map(s=>s.id);
+  if(it){e.preventDefault();shotSet(it.getAsFile())}});
+// 保存时算核对结果（只给 admin 看）
+async function shotCheck(sid,date,d){
+  const o=shot.ocr||{},red=[],gray=[],t=date;
+  const ok3=o.p!=null&&o.f!=null&&o.s!=null;
+  if(!ok3)gray.push('unread');
+  else if(o.p!==d.product_satisfaction||o.f!==d.fulfillment||o.s!==d.customer_service)red.push('edited');
+  if(d.overall_score!=null&&d.product_satisfaction!=null&&d.fulfillment!=null&&d.customer_service!=null){
+    const ex=shotExpect(d.product_satisfaction,d.fulfillment,d.customer_service);if(Math.abs(ex-d.overall_score)>0.1001)red.push('overall')}
+  if(!o.date)gray.push('nodate');else if(!(o.date===t||o.date===addDays(t,-1)))red.push('stale');
+  if(o.store==='other')red.push('store');else if(o.store!=='this')gray.push('nostore');
+  // 同一家店的页面截两次、登记给两家店：截图里认出店名时，上面的店名核对就查得出；
+  // 没认出店名（比如没截到最上面）时，再看截图内容（日期 + 三个分项）是不是和别家店今天的一模一样 → 红
+  const key=ok3&&o.date?[o.date,o.p,o.f,o.s].join('|'):null;let sameOf=null;
+  if(key&&o.store!=='this'){const r=await sb.get('tks_scores','shot_key=eq.'+encodeURIComponent(key)+'&record_date=eq.'+date+'&select=store_id,record_date',true).catch(()=>null);
+    if(Array.isArray(r)){const x=r.find(y=>y.store_id!==sid);if(x){red.push('samepage');sameOf=x}}}
+  let dupOf=null;
+  if(shot.hash){const r=await sb.get('tks_scores','shot_hash=eq.'+shot.hash+'&select=store_id,record_date',true).catch(()=>null);
+    if(Array.isArray(r)){const x=r.find(y=>!(y.store_id===sid&&y.record_date===date));if(x){red.push('dup');dupOf=x}}}
+  const {raw,...keep}=o;
+  return {flag:red.length?'red':gray.length?'gray':'ok',key,ocr:{...keep,red,gray,dupOf,sameOf}};
 }
 async function loadHistory(){
   const sid=document.getElementById('scStore').value;const c=document.getElementById('scoreHist');
@@ -2007,28 +2076,57 @@ async function rDashboard(el){
   rwCheckSummary();
   auditWallRender(weekDates); // 截图墙：读到了再填进来，不挡看板
 }
-/* ---- 截图墙（周度看板，admin/S）：这一期被抽中的店附的后台截图 + 员工登记的分数，扫一眼对得上就不用管；
-   对不上点「分数不对」→ 自动给负责人建一条待办 ---- */
+/* ---- 截图异常（周度看板，只有 admin 看得到）：只列有问题的；对得上的只显示数量 ----
+   红 = 总分差超过 0.1 / 分项和截图不一样 / 截图日期不是今天或昨天 / 同一张图以前用过；灰 = 没认出分数 / 截图没日期 */
+const SHOT_WHY={store:'截图里是别家店 Screenshot is from another store',samepage:'和别家店用的是同一个页面 Same page as another store',nostore:'截图里没认出店名 No shop name found',overall:'总分对不上 Overall mismatch',edited:'分项和截图不一样 Scores differ from screenshot',stale:'截图不是最新的 Old screenshot',dup:'同一张截图以前用过 Screenshot reused',unread:'没认出分数 Could not read',nodate:'截图里没有日期 No date in screenshot'};
 async function auditWallRender(weekDates){
-  const box=document.getElementById('auditWall');if(!box)return;
+  const box=document.getElementById('auditWall');if(!box||U.role!=='admin')return;
+  shotCleanup(); // 顺手清 15 天以前的截图（一天最多一次）
   const [rows,old]=await Promise.all([
     sb.get('tks_scores','audit_image_url=not.is.null&record_date=gte.'+weekDates[0]+'&record_date=lte.'+weekDates[6]+'&order=record_date.desc').catch(()=>[]),
     sb.get('tks_scores','select=store_id&audit_flagged_at=not.is.null&audit_image_url=is.null&audit_resolved=not.is.true',true).catch(()=>[])]);
   const b2=document.getElementById('auditWall');if(!b2)return;
-  const list=Array.isArray(rows)?rows:[],nOld=Array.isArray(old)?old.length:0;
+  const all=Array.isArray(rows)?rows:[],nOld=Array.isArray(old)?old.length:0;
+  const bad=all.filter(r=>r.shot_flag==='red'||r.shot_flag==='gray').sort((a,b)=>(a.shot_flag==='red'?0:1)-(b.shot_flag==='red'?0:1));
+  const nOk=all.filter(r=>r.shot_flag==='ok').length;
   const f=v=>v==null?'-':v;
+  const why=r=>{const o=r.shot_ocr||{},out=[];
+    (o.red||[]).forEach(k=>{let x=SHOT_WHY[k]||k;
+      if(k==='overall'&&r.product_satisfaction!=null)x+=`：填 ${r.overall_score}，按三项算 ${shotExpect(r.product_satisfaction,r.fulfillment,r.customer_service)}`;
+      if(k==='edited')x+=`：截图 ${f(o.p)} / ${f(o.f)} / ${f(o.s)}`;
+      if(k==='stale')x+=`：截图日期 ${o.date?o.date.slice(5):'-'}`;
+      if(k==='samepage'&&o.sameOf)x+=`：${esc(stores.find(s=>s.id===o.sameOf.store_id)?.store_name||'-')}`;
+      if(k==='dup'&&o.dupOf)x+=`：${esc(stores.find(s=>s.id===o.dupOf.store_id)?.store_name||'-')} ${String(o.dupOf.record_date).slice(5)}`;
+      out.push(`<div style="color:var(--bad);font-weight:600">🔴 ${x}</div>`)});
+    (o.gray||[]).forEach(k=>out.push(`<div style="color:var(--text2)">⚪ ${SHOT_WHY[k]||k}</div>`));return out.join('')};
   b2.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
-    <h3 style="margin:0">📸 截图墙 Screenshot wall（${weekDates[0].slice(5)}~${weekDates[6].slice(5)}）</h3>
+    <h3 style="margin:0">📸 截图核对 Screenshot check（${weekDates[0].slice(5)}~${weekDates[6].slice(5)}）<span style="font-size:.75rem;color:var(--text3);font-weight:400">只有你看得到 Only you can see this</span></h3>
     ${nOld?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="auditClearOld(${nOld})">🧹 清掉旧的待补截图 ${nOld} 条 Clear ${nOld} old items</button>`:''}</div>
-    <div class="hm-sub" style="margin:4px 0 12px">每天抽 2 家店，员工登记时必须附截图。扫一眼截图和右边的分数对不对得上，对得上不用管 · Glance: does the screenshot match the score? If yes, nothing to do</div>
-    ${list.length?`<div class="aw-grid">${list.map(r=>{const st=stores.find(x=>x.id===r.store_id);return `<div class="aw-item">
+    <div class="hm-sub" style="margin:4px 0 12px">✅ 对得上 OK：<b>${nOk}</b> 张 · 🔴 要看 Check：<b>${bad.filter(r=>r.shot_flag==='red').length}</b> · ⚪ 没认出 Unread：<b>${bad.filter(r=>r.shot_flag==='gray').length}</b>　截图只留 15 天 Screenshots kept 15 days</div>
+    ${bad.length?`<div class="aw-grid">${bad.map(r=>{const st=stores.find(x=>x.id===r.store_id);return `<div class="aw-item" style="${r.shot_flag==='red'?'border-color:#fca5a5;background:#fef2f2':''}">
       <a href="${esc(r.audit_image_url)}" target="_blank"><img src="${esc(r.audit_image_url)}" loading="lazy" alt=""></a>
       <div class="aw-info"><b>${esc(st?.store_name||'-')}</b> · ${r.record_date.slice(5)}
-        <div>总分 Overall <b class="${sColor(r.overall_score)}">${f(r.overall_score)}</b></div>
-        <div class="hm-sub">产品 ${f(r.product_satisfaction)} · 物流 ${f(r.fulfillment)} · 客服 ${f(r.customer_service)}</div>
+        <div>总分 Overall <b class="${sColor(r.overall_score)}">${f(r.overall_score)}</b> <span class="hm-sub">产品 ${f(r.product_satisfaction)} · 物流 ${f(r.fulfillment)} · 客服 ${f(r.customer_service)}</span></div>
+        ${why(r)}
         <div class="hm-sub">登记 By ${esc(staffName(r.recorded_by)||'-')}</div>
         <button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="auditWrong('${r.store_id}','${r.record_date}',this)">❗ 分数不对 Wrong</button></div></div>`}).join('')}</div>`
-      :'<div class="hm-sub" style="padding:12px 0">这一期还没有截图 No screenshots in this period yet</div>'}</div>`;
+      :`<div style="padding:10px 0;color:var(--ok);font-weight:600">✅ 这一期没有要看的截图 Nothing to check in this period</div>`}</div>`;
+}
+// 截图只留 15 天：admin 打开周度看板时顺手清（一天最多一次）。没有权限就跳过，不影响别的
+async function shotCleanup(){
+  const key='tks_shot_clean',t=today();try{if(localStorage.getItem(key)===t)return;localStorage.setItem(key,t)}catch(e){}
+  try{
+    const cut=Date.now()-15*86400000;
+    const lr=await fetch(SB_URL+'/storage/v1/object/list/tks-uploads',{method:'POST',headers:sb.h,body:JSON.stringify({prefix:'score_audit',limit:1000,offset:0,sortBy:{column:'name',order:'asc'}})});
+    if(!lr.ok)return;const files=await lr.json();if(!Array.isArray(files))return;
+    const old=files.map(x=>x.name).filter(n=>{const ts=parseInt(n,10);return ts>0&&ts<cut});
+    if(!old.length)return;
+    const dr=await fetch(SB_URL+'/storage/v1/object/tks-uploads',{method:'DELETE',headers:sb.h,body:JSON.stringify({prefixes:old.map(n=>'score_audit/'+n)})});
+    if(!dr.ok)return;
+    swrForgetTable('tks_scores');
+    await fetch(SB_URL+'/rest/v1/tks_scores?audit_image_url=not.is.null&record_date=lt.'+addDays(t,-15),{method:'PATCH',headers:{...sb.h,'Prefer':'return=minimal'},body:JSON.stringify({audit_image_url:null})});
+    swrForgetTable('tks_scores');
+  }catch(e){}
 }
 async function auditWrong(storeId,date,btn){
   const st=stores.find(x=>x.id===storeId);if(!st)return;
@@ -2787,10 +2885,11 @@ async function rStores(el){
       </div>
     </div>
     <div class="sec-title">店铺列表 Store List (${stores.length})</div><div class="card">
-    <table class="score-table"><thead><tr><th>店铺名称 Store Name</th><th>类目 Category</th><th>负责人 Owner</th><th>登在哪台设备 Devices</th><th>操作 Actions</th></tr></thead><tbody>`;
+    <table class="score-table"><thead><tr><th>店铺名称 Store Name</th><th>类目 Category</th><th>负责人 Owner</th><th>TikTok 账号名 Account <span style="font-weight:400;text-transform:none">（截图核对店名用 for screenshot check）</span></th><th>登在哪台设备 Devices</th><th>操作 Actions</th></tr></thead><tbody>`;
   for(const s of stores){
     h+=`<tr><td><b>${esc(s.store_name)}</b></td><td>${esc(s.category||'—')}</td>
       <td><select onchange="assignStore('${s.id}',this.value)" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;font-size:.8rem">${staffOpts(s.assigned_to||'')}</select></td>
+      <td>${noMissStore(s)?'<span style="color:var(--text3)">— Shopee</span>':`<input type="text" value="${esc(s.tiktok_handle||'')}" placeholder="${esc(shotHandle(s))}" onchange="saveStoreHandle('${s.id}',this.value)" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;font-size:.8rem;width:150px">`}</td>
       <td>${devCell(dev,s.id)}</td>
       <td><button class="btn btn-ghost btn-sm" onclick="delStore('${s.id}','${esc(s.store_name)}')">🗑️</button></td></tr>`}
   h+='</tbody></table></div>';el.innerHTML=h;
@@ -2799,6 +2898,8 @@ async function addStore(){
   const n=document.getElementById('newSName').value.trim();if(!n){toast('请输入店铺名称 Please enter store name');return}
   await sb.post('tks_stores',{store_name:n,category:document.getElementById('newSCat').value.trim(),assigned_to:document.getElementById('newSAssign').value||null});
   await loadData();rStores(document.getElementById('mainBody'));toast('✅ 已添加 Added');}
+async function saveStoreHandle(id,v){const r=await sb.patch('tks_stores',{id},{tiktok_handle:v.trim()||null});
+  if(!Array.isArray(r)){toast('❌ 保存失败，请先运行 sql/2026-12-24_score_ocr.sql · Save failed');return}await loadData();toast('✅ 已更新 Updated')}
 async function assignStore(id,uid){await sb.patch('tks_stores',{id},{assigned_to:uid||null});await loadData();toast('✅ 已更新 Updated');}
 async function delStore(id,name){if(!confirm('删除 Delete "'+name+'"？\n⚠️ 所有相关记录也会删除！\nAll related records will also be deleted!'))return;
   await sb.del('tks_stores',{id});await loadData();rStores(document.getElementById('mainBody'));toast('🗑️ 已删除 Deleted');}
