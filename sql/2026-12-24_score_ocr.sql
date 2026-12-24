@@ -16,3 +16,9 @@ create policy tks_score_shots_select on storage.objects for select to anon, auth
   using (bucket_id = 'tks-uploads' and name like 'score_audit/%');
 create policy tks_score_shots_delete on storage.objects for delete to anon, authenticated
   using (bucket_id = 'tks-uploads' and name like 'score_audit/%');
+
+-- 截图内容指纹（日期 + 三个分项；截图里没认出店名时才拿来查）：查「同一家店的页面截两次登记给两家店」
+alter table public.tks_scores add column if not exists shot_key text;
+create index if not exists tks_scores_shot_key_idx on public.tks_scores(shot_key);
+-- 每家 TikTok 店的账号名（截图右上角那个，比如 smarttools789）；没填就用店名去掉「tk#数字」那部分
+alter table public.tks_stores add column if not exists tiktok_handle text;
