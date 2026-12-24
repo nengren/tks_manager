@@ -635,7 +635,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.23-1';
+const APP_VER='V2026.12.24-1';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -759,10 +759,10 @@ function ovTableHtml(byStoreDate,t,thisWeek){
     const v7=d7.map(d=>sc(s.id,d)),a7=avg(v7),ap=avg(p7.map(d=>sc(s.id,d))),today=v7[6],yest=v7[5];
     const st=storeWeekStat(byStoreDate,s.id,thisWeek),shopee=noMissStore(s);
     const drop=today!=null&&yest!=null&&yest-today>=0.2;
-    const lv=st.band==='bad'?0:(today==null&&!shopee)?1:drop?2:(st.band==='mid'&&st.avg<REWARD_LOW+0.15)?3:4;
+    const lv=st.band==='bad'?0:(today==null&&!shopee&&!isExempt(s.id,t))?1:drop?2:(st.band==='mid'&&st.avg<REWARD_LOW+0.15)?3:4;
     return {s,v7,a7,ap,today,yest,st,shopee,drop,lv};
   }).sort((a,b)=>a.lv-b.lv||(a.a7??9)-(b.a7??9));
-  const nTk=rows.filter(r=>!r.shopee),done=nTk.filter(r=>r.today!=null).length;
+  const nTk=rows.filter(r=>!r.shopee),done=nTk.filter(r=>r.today!=null||isExempt(r.s.id,t)).length;
   const nBad=rows.filter(r=>r.st.band==='bad').length,nDrop=rows.filter(r=>r.drop).length;
   const status=r=>{const st=r.st;
     let h=st.band==='good'?`<span style="color:var(--ok);font-weight:700">+₱${REWARD_AMOUNT} 待奖励</span> <span class="hm-sub">pending</span>`
@@ -770,8 +770,9 @@ function ovTableHtml(byStoreDate,t,thisWeek){
       :st.band==='mid'?`<span style="color:var(--text2)">➖ 不奖不扣</span> <span class="hm-sub">no bonus</span>`:'<span class="hm-sub">— 本期没有分数 No score yet</span>';
     if(st.avg!=null)h+=`<div class="hm-sub">本期均分 period avg ${st.avg.toFixed(2)}</div>`;
     if(st.missedPast.length)h+=`<div style="color:var(--bad);font-size:.75rem">📅 漏登 Missed: ${st.missedPast.map(d=>d.slice(5)).join('、')}</div>`;
+    if(st.exempt.length)h+=`<div style="color:#1d4ed8;font-size:.75rem">🟦 免登记 Exempt: ${st.exempt.map(d=>d.slice(5)).join('、')}</div>`;
     return h};
-  const todayCell=r=>r.today!=null
+  const todayCell=r=>r.today==null&&isExempt(r.s.id,t)?'<span style="color:#1d4ed8;font-weight:600">🟦 免登记 Exempt</span>':r.today!=null
     ?`<b class="${sColor(r.today)}">${r.today}</b>${r.drop?` <span style="color:var(--bad);font-size:.75rem;font-weight:700">↓ 比昨天掉 ${(r.yest-r.today).toFixed(1)} drop</span>`:''}`
     :r.shopee?'<span class="hm-sub">⏳ 未登记（Shopee 不扣）Not yet</span>':'<span style="color:#c2410c;font-weight:700">⏳ 未登记 Not yet</span>';
   return `<div class="card ov-card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
@@ -851,6 +852,7 @@ function rwHomeOwnerCard(uid,infoMine,byStoreDate,thisWeek,lastWeek,t){
     return `<div class="hm-chip ${st.band==='good'?'ok':st.band==='bad'?'lost':''}"><b>${esc(r.store.store_name)}</b>
       <span>均分 avg <b>${st.avg!=null?st.avg.toFixed(2):'-'}</b> · ${tag}</span>
       ${st.missedPast.length?`<span class="hm-lost">📅 漏登 Missed: ${st.missedPast.map(d=>d.slice(5)).join('、')}</span>`:''}
+      ${st.exempt&&st.exempt.length?`<span style="color:#1d4ed8;font-size:.75rem">🟦 免登记（不扣）Exempt: ${st.exempt.map(d=>d.slice(5)).join('、')}</span>`:''}
       ${i&&i.streak>0?`<span class="hm-fire">🔥 连续登记 ${i.streak} 天 · ${i.streak}-day streak</span>`:''}
       ${i&&!i.today?(noMissStore(r.store)?`<span style="color:var(--text3);font-size:.75rem">⏳ 今天还没登记（Shopee 不扣钱）Not recorded today (Shopee: no deduction)</span>`:`<span style="color:#c2410c;font-size:.75rem">⏳ 今天还没登记 Not recorded today</span>`):''}</div>`};
   return `<div class="card hm-hero"><div class="hm-label">💰 本期奖金池 Your Reward Pool（${thisWeek[0].slice(5)} ~ ${thisWeek[6].slice(5)}）</div>
@@ -866,17 +868,19 @@ async function rHome(el){
   const t=today(),top=isTop(),ms=myStores();
   const weekStart=cycleOf(t),thisWeek=weekDatesOf(weekStart),lastWeek=weekDatesOf(addDays(weekStart,-7));
   const from=addDays(t,-60);
+  const exPendP=U.role==='admin'?sb.get('tks_score_exempt','status=eq.pending&select=id').catch(()=>null):Promise.resolve(null); // 免登记申请（走秒开缓存，有新申请后台会自动刷新）
   const picksP=U.role==='admin'?ensureDailyAuditPicks('admin_audit',2).catch(()=>[]):Promise.resolve([]);
   // 秘书：本周物料盘点还没做完 → 首页提醒（周一开始新的一周）
   const asMon=addDays(t,-((new Date(t+'T12:00:00Z').getUTCDay()+6)%7));
   const assetChkP=U.role==='secretary'?Promise.all([
     sb.get('tks_assets','select=id&status=in.(in_use,idle,broken)'),
     sb.get('tks_asset_log','select=asset_id&kind=in.(create,check,check_fix)&created_at=gte.'+encodeURIComponent(asMon+'T00:00:00+08:00'))]).catch(()=>null):Promise.resolve(null);
-  const [,scoresR,todosR,noticeR,expR]=await Promise.all([
+  const [,scoresR,todosR,noticeR,,expR]=await Promise.all([
     loadRewardWeeks().then(()=>null),
     sb.get('tks_scores','select=store_id,record_date,overall_score,audit_flagged_at,audit_image_url,audit_resolved&record_date=gte.'+from).catch(()=>[]),
     sb.get('tks_todos','status=in.(open,claimed,submitted,rejected)&order=created_at.asc').catch(()=>[]),
     sb.get('tks_home_notice','id=eq.1').catch(()=>[]),
+    loadExempt(from).then(()=>null),
     top?cached('homePendingExp',300000,()=>sb.rpc('tks_get_expenses',{p_user_id:U.id,p_date_from:addDays(t,-90),p_date_to:null,p_category_id:null,p_keyword:null})).catch(()=>[]):Promise.resolve([])
   ]);
   const scores=Array.isArray(scoresR)?scoresR:[];
@@ -888,7 +892,7 @@ async function rHome(el){
   // 每家店本周状态
   const storeInfo=s=>{
     const st=storeWeekStat(byStoreDate,s.id,thisWeek);
-    return {store:s,st,today:hasRec(s.id,t),streak:hmStreak(byStoreDate,s.id,t)};
+    return {store:s,st,today:hasRec(s.id,t)||isExempt(s.id,t),exemptToday:!hasRec(s.id,t)&&isExempt(s.id,t),streak:hmStreak(byStoreDate,s.id,t)}; // 已批准免登记 = 今天不用登
   };
   const infoAll=stores.map(storeInfo);
   const infoMine=top?infoAll:infoAll.filter(i=>ms.some(s=>s.id===i.store.id));
@@ -921,6 +925,8 @@ async function rHome(el){
     if(U.role==='admin'&&rvDates[0]>=REWARD_START&&!rwRevealed(rvDates[0])&&cycleClosed(rvDates,byStoreDate,stores.filter(s=>s.assigned_to))&&Object.values(rewardByOwner(byStoreDate,rvDates,{})).some(c=>c.A>0))
       actions.push({ic:'💸',zh:`开奖：${rvDates[0].slice(5)}~${rvDates[6].slice(5)} 这一期 ≥${REWARD_THRESHOLD} 的店，勾一下提款有没有超过 ₱${WITHDRAW_MIN.toLocaleString()}`,en:`Reveal: tick withdrawals for ${rvDates[0].slice(5)}~${rvDates[6].slice(5)}`,go:`dashWeekStart='${rvDates[0]}';scoreHubTab='dashboard';go('score')`});
     const unassigned=stores.filter(s=>!s.assigned_to);
+    const exPend=await exPendP;
+    if(U.role==='admin'&&Array.isArray(exPend)&&exPend.length)actions.push({ic:'🟦',zh:`${exPend.length} 条免登记申请等你核实`,en:`${exPend.length} exemption request(s) waiting for you`,go:"scoreHubTab='entry';go('score')"});
     if(unassigned.length)actions.push({ic:'🏪',zh:`${unassigned.length} 家店还没指派负责人：${unassigned.map(s=>esc(s.store_name)).join('、')}`,en:`${unassigned.length} store(s) have no owner`,go:"go('stores')"});
   }else{
     const mine=allTodos.filter(x=>x.assigned_to===U.id||x.claimed_by===U.id||(!x.assigned_to&&x.status==='open'));
@@ -1562,11 +1568,16 @@ const REWARD_THRESHOLD=4.5,REWARD_LOW=4.0,REWARD_AMOUNT=100,WITHDRAW_MIN=10000;
 const REWARD_START='2026-12-03'; // 新规则开始日（周四）：这天之前的不计奖励
 // 某天所在这一期的第一天（周四）
 function cycleOf(d){const dt=new Date(d+'T00:00:00');const back=(dt.getDay()-4+7)%7;dt.setDate(dt.getDate()-back);return fmtDate(dt);}
-// 这一期能不能开奖：已经过了周三；或者今天就是周三、所有店今天都登记了
+/* 免登记（tks_score_exempt）：特殊情况（TK 当天没更新分数、只上半天班…）秘书申请、admin 核实批准。
+   只有「已批准」的算数：那天那几家店不算漏登、不扣钱，周三开奖也当作已登记。store_ids 空 = 全部店 */
+let EXEMPT=[];
+function isExempt(sid,d){return EXEMPT.some(e=>e.exempt_date===d&&(!e.store_ids||!e.store_ids.length||e.store_ids.includes(sid)))}
+async function loadExempt(from){const r=await sb.get('tks_score_exempt','status=eq.approved&exempt_date=gte.'+from).catch(()=>null);EXEMPT=Array.isArray(r)?r:[];return EXEMPT} // 表还没建也不出错
+// 这一期能不能开奖：已经过了周三；或者今天就是周三、所有店今天都登记了（或已批准免登记）
 function cycleClosed(dates,byStoreDate,storeList){const t=today(),end=dates[6];
   storeList=storeList.filter(s=>!noMissStore(s)); // Shopee 店没登记也可以开奖
   if(end<t)return true;
-  return end===t&&storeList.length>0&&storeList.every(s=>{const sc=byStoreDate[s.id+'_'+t];return sc&&sc.overall_score!=null});}
+  return end===t&&storeList.length>0&&storeList.every(s=>{const sc=byStoreDate[s.id+'_'+t];return (sc&&sc.overall_score!=null)||isExempt(s.id,t)});}
 function weekDatesOf(start){return [0,1,2,3,4,5,6].map(i=>addDays(start,i));}
 function storeWeekStat(byStoreDate,storeId,dates){
   dates=dates.filter(d=>d>=REWARD_START); // 新规则开始日之前的天数不算
@@ -1574,10 +1585,11 @@ function storeWeekStat(byStoreDate,storeId,dates){
   for(const d of dates){const sc=byStoreDate[storeId+'_'+d];if(sc&&sc.overall_score!=null)vals.push(Number(sc.overall_score));}
   const days=vals.length;
   const avg=days?Math.round(vals.reduce((a,b)=>a+b,0)/days*100)/100:null;
-  const missing=dates.filter(d=>{const sc=byStoreDate[storeId+'_'+d];return !(sc&&sc.overall_score!=null);});
+  const noRec=dates.filter(d=>{const sc=byStoreDate[storeId+'_'+d];return !(sc&&sc.overall_score!=null);});
+  const exempt=noRec.filter(d=>isExempt(storeId,d)),missing=noRec.filter(d=>!isExempt(storeId,d)); // 已批准免登记的天不算漏登
   const t=today(),missedPast=noMissStore(stores.find(s=>s.id===storeId))?[]:missing.filter(d=>d<t); // 今天还能补，过了今天才算漏登；Shopee 店不算漏登
   const band=avg==null?'none':avg>=REWARD_THRESHOLD?'good':avg<REWARD_LOW?'bad':'mid';
-  return {days,avg,missing,missedPast,band};
+  return {days,avg,missing,missedPast,exempt,band};
 }
 // 一个负责人（一组店）某一周的奖励
 function rewardCalc(storeList,byStoreDate,dates,checks){
@@ -1612,7 +1624,7 @@ function rwHistory(uid){
 async function loadScoresByStoreDate(from,to,storeIds){
   let q='record_date=gte.'+from+'&record_date=lte.'+to;
   if(storeIds)q+='&store_id=in.('+storeIds.join(',')+')';
-  let rows=await sb.get('tks_scores',q);
+  let [rows]=await Promise.all([sb.get('tks_scores',q),loadExempt(from)]);
   if(!Array.isArray(rows))rows=[];
   const map={};rows.forEach(s=>{map[s.store_id+'_'+s.record_date]=s;});
   return map;
@@ -1627,6 +1639,7 @@ function weekStatusCell(r,isFinished){
   else if(st.band==='mid')h='<span style="color:var(--text3)">➖ '+REWARD_LOW+'~'+REWARD_THRESHOLD+' 不奖不扣 · No bonus, no deduction</span>';
   else h='<span style="color:var(--text3)">—</span>';
   if(st.missedPast.length)h+='<br><span style="color:var(--bad);font-size:.78rem">📅 漏登 Missed: '+st.missedPast.map(d=>d.slice(5)).join('、')+'</span>';
+  if(st.exempt&&st.exempt.length)h+='<br><span style="color:#1d4ed8;font-size:.78rem">🟦 免登记（不扣）Exempt: '+st.exempt.map(d=>d.slice(5)).join('、')+'</span>';
   return h;
 }
 function rewardRuleHtml(){
@@ -1727,9 +1740,69 @@ async function rScore(el){
     </div>
     <div class="calc-box" id="calcBox">填入三项分数自动计算 Auto-calculates from 3 scores</div>
     <button class="btn btn-pri" onclick="saveSc()" style="margin-top:16px;max-width:300px">💾 保存分数 Save Score</button>
-  </div><div id="scoreHist"></div>`;
+  </div><div id="exemptBox"></div><div id="scoreHist"></div>`;
   el.innerHTML=h;
+  exemptRender(); // 免登记：不挡分数登记，读到了再填进来
 }
+
+/* ---- 免登记 Exemption（特殊情况：TK 当天没更新分数、只上半天班…）----
+   员工/秘书申请 → admin 核实 → 批准的那天那几家店不算漏登、不扣钱；admin 自己加的直接算批准 */
+const EX_REASONS=[['TK 当天没更新分数','TikTok did not update the score that day'],['只上半天班','Half day of work']];
+async function exemptRender(){
+  const box=document.getElementById('exemptBox');if(!box)return;
+  const adm=U.role==='admin',t=today();
+  const r=await sb.get('tks_score_exempt','exempt_date=gte.'+addDays(t,-45)+'&order=created_at.desc&limit=100',true).catch(()=>null);
+  if(!Array.isArray(r)){box.innerHTML=adm?'<div class="card hm-sub">🟦 免登记功能还没开：请先在 Supabase 运行 sql/2026-12-24_score_exempt.sql · Run the SQL to enable exemptions</div>':'';return}
+  const box2=document.getElementById('exemptBox');if(!box2)return;
+  const stName=ids=>!ids||!ids.length?'全部店 All stores':ids.map(id=>esc(stores.find(x=>x.id===id)?.store_name||'?')).join('、');
+  const stTag=x=>x.status==='approved'?'<span class="badge" style="background:var(--ok-bg);color:#047857">✅ 已批准 Approved</span>':x.status==='rejected'?'<span class="badge" style="background:var(--bad-bg);color:#b91c1c">❌ 不批准 Rejected</span>':'<span class="badge" style="background:var(--warn-bg);color:#92400e">⏳ 等 Ken 核实 Waiting</span>';
+  const pend=r.filter(x=>x.status==='pending'),done=r.filter(x=>x.status!=='pending');
+  const myOpts=sortStoresForPick(stores); // 全部店都能选（反正要 Ken 批准才算）
+  const row=x=>`<tr><td><b>${x.exempt_date}</b></td><td>${stName(x.store_ids)}</td><td>${esc(x.reason)}</td><td>${esc(x.requested_name||'')}</td><td>${stTag(x)}${x.decided_by_name?`<div class="hm-sub">${esc(x.decided_by_name)}</div>`:''}</td>
+    ${adm?`<td style="white-space:nowrap">${x.status==='pending'?`<button class="btn btn-pri btn-sm" style="width:auto" onclick="exemptDecide(${x.id},'approved')">✅ 批准 Approve</button> <button class="btn btn-ghost btn-sm" style="width:auto" onclick="exemptDecide(${x.id},'rejected')">❌ 不批准 Reject</button>`
+      :`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="exemptDecide(${x.id},'${x.status==='approved'?'rejected':'approved'}')">${x.status==='approved'?'撤销批准 Revoke':'改为批准 Approve'}</button>`}</td>`:''}</tr>`;
+  const head=`<thead><tr><th>日期 Date</th><th>店铺 Stores</th><th>原因 Reason</th><th>申请人 By</th><th>状态 Status</th>${adm?'<th></th>':''}</tr></thead>`;
+  box2.innerHTML=`<div class="card">
+    <h3>🟦 没法登记？申请免登记 Can't record? Request an exemption</h3>
+    <div class="hm-sub" style="margin:4px 0 12px">特殊情况（比如 TK 当天没更新分数、只上半天班）没法登记时用。${adm?'你加的直接算批准。':'Ken 核实批准后，'}那天这几家店<b>不算漏登、不扣钱</b>。· For special days (TikTok didn't update, half day). ${adm?'Yours are approved directly.':'After Ken approves,'} those store-days are <b>not counted as missed</b>.</div>
+    <div class="form-row">
+      <div class="fg"><label>日期 Date *</label><input type="date" id="exDate" value="${t}" min="${REWARD_START}" max="${t}"></div>
+      <div class="fg"><label>原因 Reason *</label><input type="text" id="exReason" placeholder="写清楚原因 Write the reason">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${EX_REASONS.map(([zh,en])=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="document.getElementById('exReason').value='${zh} · ${en}'">${zh} · ${en}</button>`).join('')}</div></div></div>
+    <div class="fg"><label>哪几家店 Which stores</label>
+      <label style="font-size:.85rem;text-transform:none;font-weight:600;color:var(--text);display:flex;gap:6px;align-items:center"><input type="checkbox" id="exAll" checked onchange="document.getElementById('exStores').style.display=this.checked?'none':'flex'"> 全部店 All stores</label>
+      <div id="exStores" style="display:none;flex-wrap:wrap;gap:6px 14px;margin-top:6px">${myOpts.map(st=>`<label style="font-size:.85rem;text-transform:none;font-weight:400;color:var(--text);display:inline-flex;gap:4px;align-items:center"><input type="checkbox" class="exSt" value="${st.id}"> ${esc(st.store_name)}</label>`).join('')}</div></div>
+    <button class="btn btn-pri" style="width:auto" onclick="exemptSubmit()">${adm?'✅ 加免登记（直接批准）Add (approved)':'📨 提交申请 Submit request'}</button>
+    ${pend.length?`<div class="sec-title" style="margin-top:18px">⏳ 等核实 Waiting（${pend.length}）</div><table class="score-table">${head}<tbody>${pend.map(row).join('')}</tbody></table>`:''}
+    ${done.length?`<div class="sec-title" style="margin-top:18px">🗂️ 最近 45 天 Last 45 days</div><table class="score-table">${head}<tbody>${done.map(row).join('')}</tbody></table>`:''}
+  </div>`;
+}
+async function exemptSubmit(){
+  const adm=U.role==='admin',d=document.getElementById('exDate').value,reason=document.getElementById('exReason').value.trim();
+  const all=document.getElementById('exAll').checked,ids=all?[]:[...document.querySelectorAll('.exSt:checked')].map(x=>x.value);
+  if(!d){toast('请选日期 Please pick a date');return}
+  if(d>today()){toast('不能选以后的日期 Date cannot be in the future');return}
+  if(d<REWARD_START){toast('这一天在新规则之前，本来就不扣 Before the new rules, nothing to exempt');return}
+  if(!reason){toast('请写原因 Please write the reason');return}
+  if(!all&&!ids.length){toast('请选店铺，或勾「全部店」Pick stores or tick All stores');return}
+  const row={exempt_date:d,store_ids:ids,reason,status:adm?'approved':'pending',requested_by:U.id,requested_name:U.display_name};
+  if(adm){row.decided_by_name=U.display_name;row.decided_at=new Date().toISOString()}
+  const r=await sb.post('tks_score_exempt',row);
+  if(!Array.isArray(r)){toast('❌ 保存失败 Save failed: '+((r&&r.message)||''));return}
+  toast(adm?'✅ 已加免登记 Exemption added':'✅ 已提交，等 Ken 核实 Submitted, waiting for Ken');
+  if(adm)exemptRevealHint(d);
+  exemptRender();
+}
+async function exemptDecide(id,status){
+  const r=await sb.patch('tks_score_exempt',{id},{status,decided_by_name:U.display_name,decided_at:new Date().toISOString()});
+  if(!Array.isArray(r)){toast('❌ 保存失败 Save failed: '+((r&&r.message)||''));return}
+  toast(status==='approved'?'✅ 已批准 Approved':'已改为不批准 Rejected');
+  if(r[0])exemptRevealHint(r[0].exempt_date);
+  exemptRender();
+}
+// 这一期已经开过奖：结果是开奖那一刻存下来的，要去周度看板点「更新开奖结果」才会重新算
+async function exemptRevealHint(d){await loadRewardWeeks();const ws=cycleOf(d);
+  if(rwRevealed(ws))setTimeout(()=>toast(`⚠️ ${ws.slice(5)} 这一期已经开过奖：去「周度看板」点「🔄 更新开奖结果」重新算 · Already revealed — click Update result on the dashboard`),2700)}
 function calcSc(){
   const p=parseFloat(document.getElementById('sP').value)||0,f=parseFloat(document.getElementById('sF').value)||0,s=parseFloat(document.getElementById('sS').value)||0;
   if(p||f||s){const c=(p*.70+f*.15+s*.15).toFixed(1);
