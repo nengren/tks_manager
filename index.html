@@ -155,6 +155,7 @@ text-align:center;cursor:pointer;transition:all .15s}
 .aw-item{display:flex;gap:10px;border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff}
 .aw-item img{width:150px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:block}
 .aw-info{font-size:.84rem;line-height:1.6;min-width:0}
+.aw-noimg{width:150px;height:110px;flex:none;border:1px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.72rem;color:var(--text3);padding:6px}
 .as-pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:600;white-space:nowrap}.as-en{font-weight:400;opacity:.8}
 .as-ok{background:var(--ok-bg);color:#047857}.as-bad{background:var(--bad-bg);color:#b91c1c}.as-warn{background:var(--warn-bg);color:#92400e}.as-gr{background:#f1f5f9;color:var(--text2)}
 .as-chip{border:1px solid var(--border);background:#fff;border-radius:16px;padding:4px 12px;font-size:.78rem;cursor:pointer;color:var(--text2)}.as-chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
@@ -646,7 +647,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.24-4';
+const APP_VER='V2026.12.27-1';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -879,6 +880,7 @@ async function rHome(el){
   const t=today(),top=isTop(),ms=myStores();
   const weekStart=cycleOf(t),thisWeek=weekDatesOf(weekStart),lastWeek=weekDatesOf(addDays(weekStart,-7));
   const from=addDays(t,-60);
+  const shotRedP=U.role==='admin'?sb.get('tks_scores','shot_flag=eq.red&audit_resolved=not.is.true&select=store_id').catch(()=>null):Promise.resolve(null); // 有问题、还没看的截图
   const exPendP=U.role==='admin'?sb.get('tks_score_exempt','status=eq.pending&select=id').catch(()=>null):Promise.resolve(null); // 免登记申请（走秒开缓存，有新申请后台会自动刷新）
   // 秘书：本周物料盘点还没做完 → 首页提醒（周一开始新的一周）
   const asMon=addDays(t,-((new Date(t+'T12:00:00Z').getUTCDay()+6)%7));
@@ -936,6 +938,8 @@ async function rHome(el){
       actions.push({ic:'💸',zh:`开奖：${rvDates[0].slice(5)}~${rvDates[6].slice(5)} 这一期 ≥${REWARD_THRESHOLD} 的店，勾一下提款有没有超过 ₱${WITHDRAW_MIN.toLocaleString()}`,en:`Reveal: tick withdrawals for ${rvDates[0].slice(5)}~${rvDates[6].slice(5)}`,go:`dashWeekStart='${rvDates[0]}';scoreHubTab='dashboard';go('score')`});
     const unassigned=stores.filter(s=>!s.assigned_to);
     const exPend=await exPendP;
+    const shotRed=await shotRedP;
+    if(U.role==='admin'&&Array.isArray(shotRed)&&shotRed.length)actions.push({ic:'🔴',zh:`有 ${shotRed.length} 张分数截图有问题，去看看`,en:`${shotRed.length} score screenshot(s) need your attention`,go:"dashWeekStart=cycleOf(today());scoreHubTab='dashboard';go('score')"});
     if(U.role==='admin'&&Array.isArray(exPend)&&exPend.length)actions.push({ic:'🟦',zh:`${exPend.length} 条免登记申请等你核实`,en:`${exPend.length} exemption request(s) waiting for you`,go:"scoreHubTab='entry';go('score')"});
     if(unassigned.length)actions.push({ic:'🏪',zh:`${unassigned.length} 家店还没指派负责人：${unassigned.map(s=>esc(s.store_name)).join('、')}`,en:`${unassigned.length} store(s) have no owner`,go:"go('stores')"});
   }else{
@@ -1793,11 +1797,11 @@ async function exemptDecide(id,status){
 // 这一期已经开过奖：结果是开奖那一刻存下来的，要去周度看板点「更新开奖结果」才会重新算
 async function exemptRevealHint(d){await loadRewardWeeks();const ws=cycleOf(d);
   if(rwRevealed(ws))setTimeout(()=>toast(`⚠️ ${ws.slice(5)} 这一期已经开过奖：去「周度看板」点「🔄 更新开奖结果」重新算 · Already revealed — click Update result on the dashboard`),2700)}
+// 三个分项估算总分（只供参考）：TikTok 用的是没四舍五入的分项，所以可能和后台总分差 0.1，总分一律以后台为准、员工手填
 function calcSc(){
   const p=parseFloat(document.getElementById('sP').value)||0,f=parseFloat(document.getElementById('sF').value)||0,s=parseFloat(document.getElementById('sS').value)||0;
-  if(p||f||s){const c=(p*.70+f*.15+s*.15).toFixed(1);
-    document.getElementById('calcBox').innerHTML='公式 Formula: <b>'+p+'</b>×70% + <b>'+f+'</b>×15% + <b>'+s+'</b>×15% = <b style="font-size:1.1em">'+c+'</b>';
-    if(!document.getElementById('sO').value)document.getElementById('sO').value=c;}
+  if(p||f||s){const c=shotExpect(p,f,s).toFixed(1);
+    document.getElementById('calcBox').innerHTML='按三项估算 Estimate: <b>'+p+'</b>×70% + <b>'+f+'</b>×15% + <b>'+s+'</b>×15% ≈ <b style="font-size:1.1em">'+c+'</b> <span style="color:var(--text3);font-size:.8rem">（仅供参考，总分请照 TikTok 后台最大那个数字填，可能差 0.1 · For reference only — type the Overall from TikTok）</span>';}
 }
 async function saveSc(){
   const sid=document.getElementById('scStore').value;if(!sid){toast('请选择店铺 Please select a store');return}
@@ -1807,6 +1811,7 @@ async function saveSc(){
   const P=parseFloat(document.getElementById('sP').value),F=parseFloat(document.getElementById('sF').value),S=parseFloat(document.getElementById('sS').value);
   if(shot&&shot.need&&!shot.file){toast('📸 请先粘贴后台分数截图 Please paste the score screenshot first');const z=document.getElementById('scShotZone');if(z){z.scrollIntoView({behavior:'smooth',block:'center'});z.classList.add('sc-audit-shake');setTimeout(()=>z.classList.remove('sc-audit-shake'),600)}return}
   if(shot&&shot.busy){toast('⏳ 还在识别截图，请稍等 Still reading the screenshot…');return}
+  if(shot&&newScore==null){toast('请照 TikTok 后台最大那个数字填总分 Please type the Overall score from TikTok');document.getElementById('sO').focus();return}
   // 总分和三项算出来的差超过 0.1：提醒员工再看一眼（不挡保存）
   if(shot&&shot.file&&newScore!=null&&!isNaN(P+F+S)){const ex=shotExpect(P,F,S);
     if(Math.abs(ex-newScore)>0.1001&&!confirm(`总分 ${newScore} 和三个分项算出来的 ${ex} 差得比较多，请再看一眼后台的总分。\nOverall ${newScore} differs from ${ex} calculated from the 3 scores. Please double-check.\n\n确定照填的保存？ Save anyway?`))return}
@@ -1874,7 +1879,8 @@ function shotHandle(st){return st.tiktok_handle||String(st.store_name||'').repla
 function shotStoreOf(raw,sid){const t=shotNorm(raw);
   const hit=stores.filter(st=>!noMissStore(st)).filter(st=>{const h=shotNorm(shotHandle(st));return h.length>=4&&t.includes(h)});
   if(hit.some(st=>st.id===sid))return 'this';return hit.length?'other':null}
-const shotExpect=(p,f,sv)=>Math.round((p*0.7+f*0.15+sv*0.15)*10)/10;
+// 用整数算，避免小数误差（4.2/4.8/4.9 → 4.395 → 4.4）
+const shotExpect=(p,f,sv)=>{const t=Math.round(p*10)*70+Math.round(f*10)*15+Math.round(sv*10)*15;return Math.floor((t+50)/100)/10};
 async function shotZone(){
   const box=document.getElementById('scShot');if(!box)return;shot=null;box.innerHTML='';
   const sid=document.getElementById('scStore').value,st=stores.find(x=>x.id===sid);
@@ -2097,13 +2103,15 @@ const SHOT_WHY={store:'截图里是别家店 Screenshot is from another store',s
 async function auditWallRender(weekDates){
   const box=document.getElementById('auditWall');if(!box||U.role!=='admin')return;
   shotCleanup(); // 顺手清 15 天以前的截图（一天最多一次）
-  const [rows,old]=await Promise.all([
-    sb.get('tks_scores','audit_image_url=not.is.null&record_date=gte.'+weekDates[0]+'&record_date=lte.'+weekDates[6]+'&order=record_date.desc').catch(()=>[]),
+  const [rows,reds,old]=await Promise.all([
+    sb.get('tks_scores','shot_flag=not.is.null&record_date=gte.'+weekDates[0]+'&record_date=lte.'+weekDates[6]+'&order=record_date.desc').catch(()=>[]),
+    sb.get('tks_scores','shot_flag=eq.red&audit_resolved=not.is.true&order=record_date.desc',true).catch(()=>[]),
     sb.get('tks_scores','select=store_id&audit_flagged_at=not.is.null&audit_image_url=is.null&audit_resolved=not.is.true',true).catch(()=>[])]);
   const b2=document.getElementById('auditWall');if(!b2)return;
-  const all=Array.isArray(rows)?rows:[],nOld=Array.isArray(old)?old.length:0;
-  const bad=all.filter(r=>r.shot_flag==='red'||r.shot_flag==='gray').sort((a,b)=>(a.shot_flag==='red'?0:1)-(b.shot_flag==='red'?0:1));
-  const nOk=all.filter(r=>r.shot_flag==='ok').length;
+  const all=Array.isArray(rows)?rows:[],nOld=Array.isArray(old)?old.length:0,redOpen=Array.isArray(reds)?reds:[];
+  // 要看的：所有还没处理的红色（不管哪一期）+ 这一期还没处理的灰色
+  const bad=[...redOpen,...all.filter(r=>r.shot_flag==='gray'&&!r.audit_resolved)];
+  const nOk=all.filter(r=>r.shot_flag==='ok').length,nSeen=all.filter(r=>r.shot_flag!=='ok'&&r.audit_resolved).length;
   const f=v=>v==null?'-':v;
   const why=r=>{const o=r.shot_ocr||{},out=[];
     (o.red||[]).forEach(k=>{let x=SHOT_WHY[k]||k;
@@ -2117,15 +2125,16 @@ async function auditWallRender(weekDates){
   b2.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
     <h3 style="margin:0">📸 截图核对 Screenshot check（${weekDates[0].slice(5)}~${weekDates[6].slice(5)}）<span style="font-size:.75rem;color:var(--text3);font-weight:400">只有你看得到 Only you can see this</span></h3>
     ${nOld?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="auditClearOld(${nOld})">🧹 清掉旧的待补截图 ${nOld} 条 Clear ${nOld} old items</button>`:''}</div>
-    <div class="hm-sub" style="margin:4px 0 12px">✅ 对得上 OK：<b>${nOk}</b> 张 · 🔴 要看 Check：<b>${bad.filter(r=>r.shot_flag==='red').length}</b> · ⚪ 没认出 Unread：<b>${bad.filter(r=>r.shot_flag==='gray').length}</b>　截图只留 15 天 Screenshots kept 15 days</div>
+    <div class="hm-sub" style="margin:4px 0 12px">这一期 This period：✅ 对得上 OK <b>${nOk}</b> · 👀 已看过 Reviewed <b>${nSeen}</b>　｜　🔴 没处理的红色（所有日期）Open red <b>${redOpen.length}</b> · ⚪ 没认出 Unread <b>${bad.length-redOpen.length}</b>　截图只留 15 天，记录永久保留 Screenshots kept 15 days, records kept forever</div>
     ${bad.length?`<div class="aw-grid">${bad.map(r=>{const st=stores.find(x=>x.id===r.store_id);return `<div class="aw-item" style="${r.shot_flag==='red'?'border-color:#fca5a5;background:#fef2f2':''}">
-      <a href="${esc(r.audit_image_url)}" target="_blank"><img src="${esc(r.audit_image_url)}" loading="lazy" alt=""></a>
+      ${r.audit_image_url?`<a href="${esc(r.audit_image_url)}" target="_blank"><img src="${esc(r.audit_image_url)}" loading="lazy" alt=""></a>`:'<div class="aw-noimg">截图已过 15 天删除<br>Screenshot deleted after 15 days</div>'}
       <div class="aw-info"><b>${esc(st?.store_name||'-')}</b> · ${r.record_date.slice(5)}
         <div>总分 Overall <b class="${sColor(r.overall_score)}">${f(r.overall_score)}</b> <span class="hm-sub">产品 ${f(r.product_satisfaction)} · 物流 ${f(r.fulfillment)} · 客服 ${f(r.customer_service)}</span></div>
         ${why(r)}
         <div class="hm-sub">登记 By ${esc(staffName(r.recorded_by)||'-')}</div>
-        <button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="auditWrong('${r.store_id}','${r.record_date}',this)">❗ 分数不对 Wrong</button></div></div>`}).join('')}</div>`
-      :`<div style="padding:10px 0;color:var(--ok);font-weight:600">✅ 这一期没有要看的截图 Nothing to check in this period</div>`}</div>`;
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-pri btn-sm" style="width:auto" onclick="shotReviewed('${r.store_id}','${r.record_date}')">✅ 看过了 Reviewed</button>
+        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="auditWrong('${r.store_id}','${r.record_date}',this)">❗ 分数不对 Wrong</button></div></div></div>`}).join('')}</div>`
+      :`<div style="padding:10px 0;color:var(--ok);font-weight:600">✅ 没有要看的截图 Nothing to check</div>`}</div>`;
 }
 // 截图只留 15 天：admin 打开周度看板时顺手清（一天最多一次）。没有权限就跳过，不影响别的
 async function shotCleanup(){
@@ -2143,13 +2152,20 @@ async function shotCleanup(){
     swrForgetTable('tks_scores');
   }catch(e){}
 }
+// 看过了：从提醒里拿掉，记录（红色原因、识别结果）永久保留
+async function shotReviewed(storeId,date,silent){
+  const r=await sb.patch('tks_scores',{store_id:storeId,record_date:date},{audit_resolved:true,audit_resolved_by:U.id,audit_resolved_at:new Date().toISOString()});
+  if(!Array.isArray(r)){toast('❌ 失败 Failed: '+((r&&r.message)||''));return}
+  if(!silent)toast('✅ 已标为看过 Marked as reviewed');
+  const wk=weekDatesOf(dashWeekStart||cycleOf(today()));auditWallRender(wk);
+}
 async function auditWrong(storeId,date,btn){
   const st=stores.find(x=>x.id===storeId);if(!st)return;
   if(!confirm(`给 ${staffName(st.assigned_to)||'负责人'} 建一条待办：「${st.store_name} ${date} 分数和截图对不上」？\nCreate a todo for the owner?`))return;
   const r=await sb.post('tks_todos',{title:`分数和截图对不上，请核对并改正：${st.store_name} ${date} · Score does not match screenshot, please check and fix`,
     description:'周度看板截图墙里，这家店这天登记的分数和后台截图对不上。请重新看后台，把分数改对。· On the screenshot wall, the recorded score does not match the backend screenshot. Please re-check and correct it.',
     created_by:U.id,assigned_to:st.assigned_to||null,status:'open'});
-  if(Array.isArray(r)&&r.length){toast('✅ 待办已创建 Todo created');if(btn){btn.disabled=true;btn.textContent='✅ 已建待办 Todo created'}}
+  if(Array.isArray(r)&&r.length){toast('✅ 待办已创建 Todo created');if(btn){btn.disabled=true;btn.textContent='✅ 已建待办 Todo created'}shotReviewed(storeId,date,true)}
   else toast('❌ 创建失败 Failed: '+((r&&r.message)||''));
 }
 // 旧流程留下的「被抽中但没传截图」记录：一次全部标为已处理
