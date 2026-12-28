@@ -647,7 +647,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.27-1';
+const APP_VER='V2026.12.28-1';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -1889,7 +1889,7 @@ async function shotZone(){
   box.innerHTML=`<div class="sc-audit" id="scShotZone">
     <div style="font-weight:700;color:#9a3412">📸 Paste the TikTok score screenshot <span style="font-weight:500;font-size:.8rem">粘贴 TikTok 后台分数截图${shot.need?'（必须 required）':'（可选 optional）'}，三个分项会自动填好</span></div>
     <div class="sc-audit-how">
-      <div><b>1.</b> Open TikTok Seller Center → Shop Performance Score <span>打开 TikTok 后台的店铺分数页面</span></div>
+      <div><b>1.</b> Open TikTok Seller Center → Shop Performance Score, <b>scroll to the very top</b> and close any popup <span>打开 TikTok 后台的店铺分数页面，拉到最上面，关掉弹窗</span></div>
       <div><b>2.</b> Windows <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> · Mac <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>: capture the <b>full width</b>, from the <b>black top bar (with the shop name on the right)</b> down to the <b>"Product satisfaction … Customer service"</b> line <span>整个宽度都框住：从最上面黑色那条（右上角有店铺账号名）开始，到「Product satisfaction … Customer service」那一行</span></div>
       <div><b>3.</b> Come back and press <kbd>Ctrl</kbd>+<kbd>V</kbd> (Mac <kbd>Cmd</kbd>+<kbd>V</kbd>) <span>回到这里按粘贴</span></div>
     </div>
@@ -1921,6 +1921,7 @@ async function shotSet(f){
     msg((ok?`<div style="color:var(--ok);font-weight:600">✅ 已自动填好 Filled in：产品 Product ${o.p} · 物流 Fulfill ${o.f} · 客服 Service ${o.s}</div><div class="hm-sub">请自己填总分 Now type the Overall score, then Save</div>`
       :`<div style="color:#b45309;font-weight:600">⚠️ 没认出分数，请自己填三个分项 Could not read the scores — please type them</div><div class="hm-sub">可以截清楚一点再粘贴一次 You can also paste a clearer screenshot</div>`)
       +(who==='other'?`<div style="color:#b45309;font-size:.82rem;margin-top:4px">⚠️ 截图里的店名不是这家店，请检查选的店对不对 · The shop name in the screenshot is not this store</div>`:'')
+      +(!o.date||!who?`<div style="color:#b45309;font-size:.82rem;margin-top:4px">💡 ${!who?'没认出店名':''}${!who&&!o.date?'、':''}${!o.date?'没认出日期':''}：请把页面拉到最上面、关掉「Your daily report」弹窗，从黑色那条截起再贴一次（不贴也能保存）· Scroll to the very top and close the popup, then capture again</div>`:'')
       +(o.date&&!fresh?`<div style="color:#b45309;font-size:.82rem;margin-top:4px">⚠️ 截图日期是 ${o.date.slice(5)}，不是最新的，请刷新后台再截 · Screenshot date is ${o.date.slice(5)}, please refresh and capture again</div>`:''));
   }catch(e){if(shot&&shot.file===f)msg(`<div style="color:#b45309;font-weight:600">⚠️ 识字组件加载失败，请自己填三个分项 OCR failed to load — please type the scores</div>`)}
   finally{if(shot&&shot.file===f)shot.busy=false}
@@ -1948,7 +1949,8 @@ async function shotCheck(sid,date,d){
   if(shot.hash){const r=await sb.get('tks_scores','shot_hash=eq.'+shot.hash+'&select=store_id,record_date',true).catch(()=>null);
     if(Array.isArray(r)){const x=r.find(y=>!(y.store_id===sid&&y.record_date===date));if(x){red.push('dup');dupOf=x}}}
   const {raw,...keep}=o;
-  return {flag:red.length?'red':gray.length?'gray':'ok',key,ocr:{...keep,red,gray,dupOf,sameOf}};
+  // 认不出日期 / 店名只说明没法核对，不代表分数有错：记下来但不列给 Ken；只有三项都没认出（员工手打的）才标灰
+  return {flag:red.length?'red':gray.includes('unread')?'gray':'ok',key,ocr:{...keep,red,gray,dupOf,sameOf}};
 }
 async function loadHistory(){
   const sid=document.getElementById('scStore').value;const c=document.getElementById('scoreHist');
@@ -2110,8 +2112,11 @@ async function auditWallRender(weekDates){
   const b2=document.getElementById('auditWall');if(!b2)return;
   const all=Array.isArray(rows)?rows:[],nOld=Array.isArray(old)?old.length:0,redOpen=Array.isArray(reds)?reds:[];
   // 要看的：所有还没处理的红色（不管哪一期）+ 这一期还没处理的灰色
-  const bad=[...redOpen,...all.filter(r=>r.shot_flag==='gray'&&!r.audit_resolved)];
-  const nOk=all.filter(r=>r.shot_flag==='ok').length,nSeen=all.filter(r=>r.shot_flag!=='ok'&&r.audit_resolved).length;
+  const isUnread=r=>r.shot_flag==='gray'&&((r.shot_ocr||{}).gray||[]).includes('unread'); // 只有三项都没认出才列；认不出日期/店名不列
+  const bad=[...redOpen,...all.filter(r=>isUnread(r)&&!r.audit_resolved)];
+  // 这一期截图里一直认不出店名的店 → 提示去店铺页填 TikTok 账号名
+  const noName=[...new Set(all.filter(r=>((r.shot_ocr||{}).gray||[]).includes('nostore')).map(r=>r.store_id))].map(id=>stores.find(s=>s.id===id)).filter(Boolean);
+  const nOk=all.filter(r=>r.shot_flag==='ok'||(r.shot_flag==='gray'&&!isUnread(r))).length,nSeen=all.filter(r=>r.shot_flag==='red'&&r.audit_resolved).length;
   const f=v=>v==null?'-':v;
   const why=r=>{const o=r.shot_ocr||{},out=[];
     (o.red||[]).forEach(k=>{let x=SHOT_WHY[k]||k;
@@ -2126,6 +2131,7 @@ async function auditWallRender(weekDates){
     <h3 style="margin:0">📸 截图核对 Screenshot check（${weekDates[0].slice(5)}~${weekDates[6].slice(5)}）<span style="font-size:.75rem;color:var(--text3);font-weight:400">只有你看得到 Only you can see this</span></h3>
     ${nOld?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="auditClearOld(${nOld})">🧹 清掉旧的待补截图 ${nOld} 条 Clear ${nOld} old items</button>`:''}</div>
     <div class="hm-sub" style="margin:4px 0 12px">这一期 This period：✅ 对得上 OK <b>${nOk}</b> · 👀 已看过 Reviewed <b>${nSeen}</b>　｜　🔴 没处理的红色（所有日期）Open red <b>${redOpen.length}</b> · ⚪ 没认出 Unread <b>${bad.length-redOpen.length}</b>　截图只留 15 天，记录永久保留 Screenshots kept 15 days, records kept forever</div>
+    ${noName.length?`<div style="background:var(--warn-bg);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:.84rem">💡 这几家店截图里认不出店名（TikTok 账号名和工具里的店名不一样）：<b>${noName.map(s=>esc(s.store_name)).join('、')}</b>。去 <a href="#" onclick="go('stores');return false">店铺页</a> 填一下「TikTok 账号名」（截图右上角那个名字），以后就能核对店名 · Fill in the TikTok account name on the Stores page</div>`:''}
     ${bad.length?`<div class="aw-grid">${bad.map(r=>{const st=stores.find(x=>x.id===r.store_id);return `<div class="aw-item" style="${r.shot_flag==='red'?'border-color:#fca5a5;background:#fef2f2':''}">
       ${r.audit_image_url?`<a href="${esc(r.audit_image_url)}" target="_blank"><img src="${esc(r.audit_image_url)}" loading="lazy" alt=""></a>`:'<div class="aw-noimg">截图已过 15 天删除<br>Screenshot deleted after 15 days</div>'}
       <div class="aw-info"><b>${esc(st?.store_name||'-')}</b> · ${r.record_date.slice(5)}
