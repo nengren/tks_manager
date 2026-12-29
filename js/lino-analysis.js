@@ -4,6 +4,7 @@
    数据：tks_lino_daily（按天×店×SKU 汇总的销量）
         tks_lino_price_log（改价记录）+ tks_lino_prices（当前价）
         tks_lino_settings（基准日、成本、佣金等参数）
+   打开先看「本周决策单」（补货 / 断货 / 清货 / 调价试验），下面折起来的是详细分析
    规则：
    - 初始价格日（之前叫基准日）之前的改价 = 初始录入，不算调价；这天之前的订单按这天的价格算
    - 每天的价格 = 当天最后一次改价后的价格
@@ -18,9 +19,15 @@ if(!document.getElementById('laCss')){const st=document.createElement('style');s
 .la-qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:.82rem}.la-qgrid>div{background:#f8fafc;border-radius:8px;padding:8px 12px;align-self:start}.la-qlist{margin-top:6px}.la-qlist summary{cursor:pointer;color:var(--pri);font-weight:700}.la-qlist table{margin-top:6px;background:#fff;border-radius:8px}.la-qlist td,.la-qlist th{padding:5px 8px}.la-copyall{width:auto!important;padding:2px 8px!important;font-size:.72rem!important;margin-left:6px}
 .la-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.la-kpis>div{background:#f8fafc;border-radius:10px;padding:12px}.la-kpis .v{font-size:1.3rem;font-weight:800}.la-kpis .l{font-size:.75rem;color:var(--text3)}
 .la-bar{height:10px;background:#f1f5f9;border-radius:5px;overflow:hidden}.la-bar span{display:block;height:100%;background:linear-gradient(90deg,#10b981,#0ea5e9)}
-.la-sim td,.la-sim th{padding:6px 8px}.la-sim .now{background:#fef9c3}
+.la-sim td,.la-sim th{padding:6px 8px}
+.la-more>summary{cursor:pointer;font-weight:700}.la-dk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.la-dk>div{background:#f8fafc;border-radius:10px;padding:10px 14px}.la-dk .v{font-size:1.25rem;font-weight:800}.la-dk .l{font-size:.75rem;color:var(--text3)}
+.la-fresh{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;margin-bottom:8px}.la-fresh .ok{color:var(--ok)}.la-fresh .old{color:#b45309;font-weight:700}
+.la-dsec h3{margin:0 0 2px}.la-rule{font-size:.78rem;color:var(--text3);margin-bottom:8px}.la-dt td,.la-dt th{padding:6px 8px;vertical-align:middle}.la-dt .sku{display:flex;gap:8px;align-items:center}.la-dt .sku img{width:34px;height:34px;border-radius:6px;object-fit:cover;cursor:zoom-in}
+.la-go{font-weight:800}.la-go.buy{color:#b91c1c}.la-go.cut{color:#9a3412}.la-go.up{color:#047857}.la-note{font-size:.72rem;color:var(--text3)}.la-warn{color:#b45309;font-size:.72rem;font-weight:700}
+.la-sbtn{border:1.5px solid var(--border);background:#fff;border-radius:7px;padding:3px 9px;font-size:.78rem;cursor:pointer;font-family:inherit;white-space:nowrap}.la-sbtn:hover{border-color:var(--pri);color:var(--pri)}.la-sbtn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.la-empty{color:var(--text3);font-size:.85rem;padding:4px 0}.la-muted{font-size:.8rem;color:var(--text2);line-height:1.9}.la-sim .now{background:#fef9c3}
 @media(max-width:760px){.la-qgrid,.la-kpis{grid-template-columns:1fr 1fr}}`;document.head.appendChild(st)}
-const LA={win:'all',view:'quad',metric:'yards',sort:'yards',tier:'all',detail:null,data:null,charts:[],qchart:null,simP:''};
+const LA={open:false,win:'all',view:'quad',metric:'yards',sort:'yards',tier:'all',detail:null,data:null,charts:[],qchart:null,simP:''};
 const winLabel=w=>w==='all'?'全部 All':w+' 天 days';
 const DAY=86400000;
 const addD=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
@@ -49,11 +56,12 @@ async function loadAll(){
   const S=settingsR[0]||{baseline_date:'2026-11-18',cost_per_yard:45,commission_pct:20,per_order_fee:5};
   if(!Array.isArray(last)||!last.length)return {empty:true,S};
   const E=last[0].sale_date;
-  const [daily,log]=await Promise.all([
+  const [daily,log,stock]=await Promise.all([
     getAll('tks_lino_daily','select=sale_date,store,sku,qty,orders&order=sale_date.asc'),
-    getAll('tks_lino_price_log','select=sku,store,old_price,new_price,effective_date,changed_at&order=changed_at.asc')
+    getAll('tks_lino_price_log','select=sku,store,old_price,new_price,effective_date,changed_at&order=changed_at.asc'),
+    getAll('tks_lino_stock','select=snap_date,sku,avail,transit&snap_date=gte.'+addD(E,-75)+'&order=snap_date.asc').catch(()=>null)
   ]);
-  return {E,S,daily,log};
+  return {E,S,daily,log,stock};
 }
 
 /* ---------- 计算 ---------- */
@@ -84,10 +92,10 @@ function compute(raw){
   const keepFactor=1-S.commission_pct/100;
   const stores=lino.stores.filter(s=>s.is_active);
   const skus=lino.skus.filter(s=>s.is_active);
-  const res={E,base,S,keepFactor,stores,skus,qm,sd,win:{}};
+  const res={E,base,S,keepFactor,stores,skus,qm,sd,win:{},skuDay,q,o,priceOn,stock:raw.stock};
   const first=daily.length?daily[0].sale_date:E;res.first=first;
   const allN=Math.round((new Date(E)-new Date(first))/DAY)+1;
-  for(const W of [7,30,'all']){
+  for(const W of [7,14,30,'all']){
     const N=W==='all'?allN:W;
     const days=[];for(let i=N-1;i>=0;i--)days.push(addD(E,-i));
     const storeTot={};const cell={};const skuTot={};
@@ -161,7 +169,7 @@ window.rLinoAnalysis=async function(box){
   try{
     await linoLoad();
     const raw=await loadAll();
-    if(raw.empty){box.innerHTML=settingsHtml(raw.S)+'<div class="card" style="text-align:center;color:var(--text3)">还没有导入销量 · No sales imported yet</div>';return}
+    if(raw.empty){box.innerHTML=`<div class="card">${linoImportBox()}</div>`+settingsHtml(raw.S)+'<div class="card" style="text-align:center;color:var(--text3)">还没有导入销量 · No sales imported yet</div>';return}
     LA.data=compute(raw);render(box);
   }catch(e){box.innerHTML=`<div class="card" style="color:var(--bad)">❌ ${esc(e.message||String(e))}</div>`}
 };
@@ -182,7 +190,8 @@ function render(box){
   const D=LA.data,W=D.win[LA.win];
   if(LA.qchart){try{LA.qchart.destroy()}catch(e){}LA.qchart=null}
   const nStar=D.skus.filter(s=>D.tier[s.sku]==='star').length,nFlag=D.skus.filter(s=>['out','slow','zero'].includes(D.flag[s.sku].t)).length;
-  let h=`<div class="card la-head">
+  let h=decideHtml(D)+`<details class="card la-more" id="laMore"${LA.open?' open':''} ontoggle="laToggle(this)"><summary>🔍 详细分析 Detailed analysis（四象限 / 利润排行 / 店铺矩阵 · Quadrant / Ranking / Store matrix）</summary>
+  <div class="la-head" style="margin-top:12px">
     <div><b>数据截至 Data up to ${D.E}</b> · ${winLabel(LA.win)}（${W.days[0]} ~ ${D.E}，${W.N} 天）
       <div class="hm-sub">利润 = 销售额 × ${(D.keepFactor*100).toFixed(0)}% − 每单 ₱${D.S.per_order_fee} − 成本 ₱${D.S.cost_per_yard}/码 · Profit = sales × ${(D.keepFactor*100).toFixed(0)}% − ₱${D.S.per_order_fee}/order − ₱${D.S.cost_per_yard}/yard<br>
       ${D.first<D.base?`${D.base} 之前的订单按 ${D.base} 当天的价格算 · Orders before ${D.base} use that day's price`:''}</div></div>
@@ -194,9 +203,9 @@ function render(box){
   if(LA.view==='quad')h+=quadHtml(D,W);
   else if(LA.view==='rank')h+=rankHtml(D,W);
   else h+=matrixHtml(D,W,nStar,nFlag);
-  h+=settingsHtml(D.S);
-  box.innerHTML=h+'<div id="laDetail"></div>';
-  if(LA.view==='quad')drawQuad(D,W);
+  h+='<div id="laDetail"></div></details>'+settingsHtml(D.S);
+  box.innerHTML=h;
+  if(LA.view==='quad'&&LA.open)drawQuad(D,W);
   if(LA.detail)laDetail(LA.detail,true);
 }
 
@@ -320,11 +329,6 @@ window.laSet=function(n,v){LA[n]=n==='win'&&v!=='all'?Number(v):v;render(documen
 /* ---------- 自动发现 ---------- */
 function insightsHtml(D){
   const W7=D.win[7],W30=D.win[30];const items=[];
-  // 1) 可能断货 / 清货
-  const out=D.skus.filter(s=>D.flag[s.sku].t==='out');
-  const slow=D.skus.filter(s=>['slow','zero'].includes(D.flag[s.sku].t));
-  if(out.length)items.push({c:'bad',t:`⚠️ 可能断货 Possible stockout（${out.length}）`,b:out.map(s=>`<b>${esc(s.sku)}</b> ${esc(D.flag[s.sku].zh.replace('可能断货：',''))}`).join('<br>')});
-  if(slow.length)items.push({c:'warn',t:`🧹 断断续续 / 无销量，考虑清货 Consider clearing（${slow.length}）`,b:slow.sort((a,b)=>D.flag[a.sku].shipped30-D.flag[b.sku].shipped30).map(s=>`<b>${esc(s.sku)}</b> 30 天出货 ${D.flag[s.sku].shipped30} 天 · ${fmt0(W30.skuTot[s.sku].qty)} 码`).join('<br>')});
   // 2) 好卖但有店没上架
   const top=[...D.skus].filter(s=>D.flag[s.sku].t!=='out').sort((a,b)=>W30.skuTot[b.sku].qty-W30.skuTot[a.sku].qty).slice(0,15);
   const miss=[];
@@ -419,18 +423,203 @@ window.laSim=function(){const v=parseFloat(document.getElementById('laSimIn').va
 /* ---------- 参数设置 ---------- */
 function settingsHtml(S){
   const f=(id,l,v,step)=>`<div class="fg"><label>${l}</label><input type="${id==='baseline_date'?'date':'number'}" id="la_${id}" value="${esc(String(v??''))}" ${step?`step="${step}"`:''}></div>`;
-  return `<details class="card la-set"><summary>⚙️ 参数设置 Settings（利润 = 销售额 × ${100-S.commission_pct}% − 每单 ₱${S.per_order_fee} − 成本 ₱${S.cost_per_yard}/码 · 初始价格日 ${esc(String(S.baseline_date).slice(0,10))}）</summary>
+  return `<details class="card la-set"><summary>⚙️ 参数设置 Settings（不够卖 ${S.low_days??7} 天提醒、补到 ${S.target_days??20} 天、压货 ${S.clear_days??60} 天、滞销 ${S.dead_days??30} 天 · 利润 = 销售额 × ${100-S.commission_pct}% − 每单 ₱${S.per_order_fee} − 成本 ₱${S.cost_per_yard}/码 · 初始价格日 ${esc(String(S.baseline_date).slice(0,10))}）</summary>
     <div class="form-row" style="margin-top:10px">${f('commission_pct','平台扣点 % Platform cut（销售额×80% 就填 20）',S.commission_pct,'0.1')}${f('per_order_fee','每单固定费 ₱ Per-order fee',S.per_order_fee,'0.01')}${f('cost_per_yard','每码成本 ₱ Cost/yard',S.cost_per_yard,'0.01')}</div>
+    <div class="form-row">${f('low_days','够卖不到几天提醒补货 Remind when stock lasts &lt; days',S.low_days??7,'1')}${f('target_days','补到够卖几天 Order up to days',S.target_days??20,'1')}</div>
+    <div class="form-row">${f('clear_days','够卖超过几天算压货 Overstock when lasts &gt; days',S.clear_days??60,'1')}${f('dead_days','几天一码没卖算滞销 No sales for days',S.dead_days??30,'1')}</div>
     <div class="form-row">${f('baseline_date','初始价格日 Initial price date（这天之前的订单按这天的价格算 · orders before use this day\'s price）',String(S.baseline_date).slice(0,10))}</div>
     <button class="btn btn-pri btn-sm" style="width:auto" onclick="laSaveSettings()">💾 保存 Save</button></details>`;
 }
 window.laSaveSettings=async function(){
   const v=id=>document.getElementById('la_'+id).value;
-  const d={id:1,baseline_date:v('baseline_date'),cost_per_yard:+v('cost_per_yard'),commission_pct:+v('commission_pct'),per_order_fee:+v('per_order_fee'),updated_by:U.id,updated_at:new Date().toISOString()};
+  const d={id:1,baseline_date:v('baseline_date'),cost_per_yard:+v('cost_per_yard'),commission_pct:+v('commission_pct'),per_order_fee:+v('per_order_fee'),low_days:+v('low_days'),target_days:+v('target_days'),clear_days:+v('clear_days'),dead_days:+v('dead_days'),updated_by:U.id,updated_at:new Date().toISOString()};
   if(!d.baseline_date||[d.cost_per_yard,d.commission_pct,d.per_order_fee].some(x=>isNaN(x)||x<0)||d.commission_pct>=100){toast('参数不对 Invalid settings');return}
+  if([d.low_days,d.target_days,d.clear_days,d.dead_days].some(x=>!(x>=1)||x!==Math.round(x))||d.target_days<=d.low_days){toast('天数要是整数，补到的天数要大于提醒天数 · Days must be whole numbers, order-up-to > remind');return}
   const r=await sb.upsertOn('tks_lino_settings','id',d).catch(()=>null);
   if(!Array.isArray(r)){toast('❌ 保存失败 Save failed');return}
   toast('✅ 已保存，重新计算 Saved, recalculating');rLinoAnalysis(document.getElementById('linoBody'));
 };
 
+/* ============================================================
+   📋 本周决策单：补货 / 断货 / 清货 / 调价试验
+   日均 = 近 14 天销量 ÷ 有货天数（断货的天不算）
+   断货的天怎么认：
+     ① 两次库存表之间没进货：从上一次库存一天天减掉销量，减到 0 以后就是断货
+     ② 上一次库存是 0、中间进了货：到货后第一次出单之前都算断货
+     ③ 最新库存是 0：最后一次出单以后都算断货
+     ④ 平时 30 天里 24 天以上都出单的花色：连续 2 天以上没出单也算断货
+   ============================================================ */
+const MUTE_DAYS=5;                         // 点「已订」后几天内不再提醒（3 天到货 + 2 天余量）
+const LADDER=[69.9,74.9,79.9,85.9,89.9];   // 调价的档位（和调价模拟一样）
+const ddiff=(a,b)=>Math.round((new Date(a)-new Date(b))/DAY);
+const manilaToday=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+const md=d=>d?d.slice(5).replace('-','/'):'—';
+
+function outDaysOf(D,sku,snaps,from){
+  const E=D.E,sd=D.skuDay[sku]||{},sale=d=>sd[d]||0,st={};   // st[d]='out' | 'in'
+  const mark=(d,v)=>{if(d>=from&&d<=E&&!st[d])st[d]=v};
+  for(let i=0;i+1<snaps.length;i++){
+    const a=snaps[i],b=snaps[i+1];let Q=0;
+    for(let d=addD(a.d,1);d<=b.d;d=addD(d,1))Q+=sale(d);
+    const inbound=b.avail-a.avail+Q,tol=Math.max(5,Q*0.1);
+    if(inbound<=tol){let run=a.avail;for(let d=addD(a.d,1);d<=b.d;d=addD(d,1)){mark(d,run<=0?'out':'in');run-=sale(d)}}
+    else if(a.avail<=0){for(let d=addD(a.d,1);d<=b.d;d=addD(d,1)){if(sale(d)>0)break;mark(d,'out')}}
+  }
+  const L=snaps[snaps.length-1];
+  if(L){
+    if(L.d<E){let run=L.avail;for(let d=addD(L.d,1);d<=E;d=addD(d,1)){mark(d,run<=0?'out':'in');run-=sale(d)}}
+    if(L.avail<=0){for(let d=L.d>E?E:L.d;d>=from;d=addD(d,-1)){if(sale(d)>0)break;mark(d,'out')}}
+  }
+  // ④ 卖得稳的花色：连续 2 天以上没出单 = 断货
+  let busy=0;for(let i=0;i<30;i++){const d=addD(E,-i);if(sale(d)>0||st[d]==='out')busy++}
+  if(busy>=24){let run=[];
+    const flush=()=>{if(run.length>=2)run.forEach(d=>mark(d,'out'));run=[]};
+    for(let d=from;d<=E;d=addD(d,1)){if(sale(d)===0&&st[d]!=='in')run.push(d);else flush()}flush()}
+  return st;
+}
+function rateOf(D,sku,st,n){
+  const sd=D.skuDay[sku]||{};let q=0,inD=0,out=0;
+  for(let i=0;i<n;i++){const d=addD(D.E,-i);q+=sd[d]||0;if(st[d]==='out')out++;else inD++}
+  return {q,inD,out,avg:inD?q/inD:0};
+}
+
+function decide(D){
+  const S=D.S,low=+S.low_days||7,tgt=+S.target_days||20,clr=+S.clear_days||60,dead=+S.dead_days||30,cost=+S.cost_per_yard||45;
+  const stock=Array.isArray(D.stock)?D.stock:[];
+  const by={};for(const r of stock)(by[r.sku]=by[r.sku]||[]).push({d:String(r.snap_date).slice(0,10),avail:+r.avail||0,transit:+r.transit||0});
+  const Sd=stock.length?String(stock[stock.length-1].snap_date).slice(0,10):null;
+  const R={Sd,low,tgt,clr,dead,buy:[],out:[],clear:[],raise:[],muted:[],stopped:[],tests:[],stockVal:0,noStock:!stock.length};
+  const nowMs=Date.now();
+  const stores=lino.stores.filter(s=>s.is_active);
+  for(const sk of lino.skus){
+    const snaps=by[sk.sku];if(!snaps||snaps[snaps.length-1].d!==Sd)continue;   // 最新库存表里没有的花色不判断
+    const L=snaps[snaps.length-1],st=outDaysOf(D,sk.sku,snaps,addD(D.E,-44));
+    const r14=rateOf(D,sk.sku,st,14),r30=rateOf(D,sk.sku,st,30);
+    const avg=r14.inD>=3?r14.avg:r30.avg;
+    const sd=D.skuDay[sk.sku]||{};const lastSale=Object.keys(sd).filter(d=>sd[d]>0).sort().pop()||null;
+    let soldDead=0;for(let i=0;i<dead;i++)soldDead+=sd[addD(D.E,-i)]||0;
+    const have=L.avail+L.transit,cover=avg>0?have/avg:Infinity;
+    const muted=sk.ordered_at&&nowMs-new Date(sk.ordered_at).getTime()<MUTE_DAYS*DAY;
+    const prices=stores.map(s=>({s,p:lino.prices[sk.sku+'||'+s.store]})).filter(x=>x.p!=null);
+    const it={sk,avail:L.avail,transit:L.transit,avg,out14:r14.out,cover,lastSale,soldDead,prices,val:L.avail*cost,avg30:r30.avg};
+    R.stockVal+=it.val;
+    if(sk.no_restock)R.stopped.push(it);
+    if(L.avail<=0){
+      if(!sk.no_restock&&lastSale&&ddiff(D.E,lastSale)<=45){it.need=Math.ceil(it.avg30*tgt);(muted?R.muted:R.out).push(it)}
+      continue;
+    }
+    if(!sk.no_restock&&avg>0&&cover<low){it.need=Math.max(1,Math.ceil(avg*tgt-have));(muted?R.muted:R.buy).push(it);continue}
+    if(cover>clr||soldDead===0){clearInfo(D,it);R.clear.push(it);continue}
+    const recent=D.changes.some(c=>c.sku===sk.sku&&ddiff(D.E,c.date)<14);
+    if(avg>=3&&cover>=tgt&&!recent&&prices.length>=2)R.raise.push(it);
+  }
+  R.buy.sort((a,b)=>a.cover-b.cover);R.out.sort((a,b)=>b.avg30-a.avg30);R.clear.sort((a,b)=>b.val-a.val);
+  R.raise.sort((a,b)=>b.avg-a.avg);R.raise=R.raise.slice(0,5);
+  R.tests=tests(D);
+  // 近 14 天：日均码数（所有店）、每天毛利
+  let y14=0;for(const sku in D.skuDay)for(let i=0;i<14;i++)y14+=D.skuDay[sku][addD(D.E,-i)]||0;
+  R.y14=y14/14;R.p14=Object.values(D.win[14].skuTot).reduce((a,t)=>a+t.profit,0)/14;
+  return R;
+}
+// 清货：现在的价、建议降到哪一档、最近降过价没有
+function clearInfo(D,it){
+  const ps=it.prices.map(x=>x.p);it.pmin=ps.length?Math.min(...ps):null;it.pmax=ps.length?Math.max(...ps):null;
+  it.next=it.pmax!=null?[...LADDER].reverse().find(x=>x<it.pmax-0.01)??null:null;
+  const cut=D.changes.filter(c=>c.sku===it.sk.sku&&c.from!=null&&c.to!=null&&c.to<c.from).sort((a,b)=>a.date<b.date?1:-1)[0];
+  if(cut){it.cut=cut;const days=ddiff(D.E,cut.date)+1;it.cutDays=days;
+    if(days>=7){const sd=D.skuDay[it.sk.sku]||{};let b=0,a=0;for(let i=1;i<=7;i++)b+=sd[addD(cut.date,-i)]||0;for(let i=0;i<7;i++)a+=sd[addD(cut.date,i)]||0;it.cutB=b/7;it.cutA=a/7}}
+}
+// 调价试验：改了价的店 vs 没改价的店，各看改价前后 7 天
+function tests(D){
+  const out=[],grp={};
+  for(const c of D.changes){if(c.from==null||c.to==null||c.from===c.to||ddiff(D.E,c.date)>20)continue;
+    const k=c.sku+'|'+c.date+'|'+(c.to>c.from?'up':'down');(grp[k]=grp[k]||{sku:c.sku,date:c.date,up:c.to>c.from,list:[]}).list.push(c)}
+  const keep=D.keepFactor,S=D.S;
+  for(const k in grp){const g=grp[k];
+    const C=new Set(g.list.map(c=>c.store));
+    const touched=new Set(D.changes.filter(c=>c.sku===g.sku&&Math.abs(ddiff(c.date,g.date))<=7).map(c=>c.store));
+    const O=D.stores.filter(s=>!C.has(s.store)&&!touched.has(s.store)&&lino.prices[g.sku+'||'+s.store]!=null).map(s=>s.store);
+    let an=0;for(let i=0;i<7;i++){if(addD(g.date,i)>D.E)break;an++}
+    const sum=(stores,d0,n)=>{let q=0,p=0;for(const st of stores){const key=g.sku+'||'+st;for(let i=0;i<n;i++){const d=addD(d0,i),qt=(D.q[key]&&D.q[key][d])||0;if(!qt)continue;q+=qt;
+      const pr=D.priceOn(key,d),od=(D.o[key]&&D.o[key][d])||0;if(pr>0)p+=qt*(pr*keep-S.cost_per_yard)-od*S.per_order_fee}}return {q,p}};
+    const cb=sum([...C],addD(g.date,-7),7),ca=sum([...C],g.date,an),ob=sum(O,addD(g.date,-7),7),oa=sum(O,g.date,an);
+    const t={...g,stores:[...C],an,cbq:cb.q/7,caq:an?ca.q/an:0,cbp:cb.p/7,cap:an?ca.p/an:0,obq:ob.q/7,oaq:an?oa.q/an:0,nO:O.length};
+    t.cChg=t.cbq?t.caq/t.cbq-1:null;t.oChg=t.obq?t.oaq/t.obq-1:null;
+    if(an<7)t.v='wait';else if(cb.q<7)t.v='small';
+    else{const exp=t.cbp*(t.oChg!=null?1+t.oChg:1);t.v=t.cap>=exp*1.05+0.5?'good':t.cap<=exp*0.95-0.5?'bad':'same'}
+    out.push(t);
+  }
+  return out.sort((a,b)=>a.date<b.date?1:-1).slice(0,10);
+}
+
+function dImg(sk){const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy" onclick="linoZoom('${esc(sk.sku)}')">`:''}<div><a class="host-link" onclick="laOpenDetail('${esc(sk.sku)}')">${esc(sk.sku)}</a> <button class="lino-del" title="复制 Copy" onclick="linoCopySku('${esc(sk.sku)}',this)">✂️</button></div></div>`}
+const yd=n=>fmt0(n)+' 码';
+const dayTxt=c=>c===Infinity?'—':c<1?'不到 1 天':fmt0(c)+' 天';
+const priceTxt=it=>it.pmin==null?'没上架':it.pmin===it.pmax?'₱'+linoFmt(it.pmin):'₱'+linoFmt(it.pmin)+'–'+linoFmt(it.pmax);
+const lbl=st=>(lino.stores.find(s=>s.store===st)||{label:st}).label;
+const outNote=it=>it.out14?`<div class="la-warn">⚠ 近 14 天断货 ${it.out14} 天，已扣除</div>`:'';
+
+function decideHtml(D){
+  const R=decide(D);LA.R=R;const today=manilaToday();
+  const oAge=ddiff(today,D.E),sAge=R.Sd?ddiff(today,R.Sd):null;
+  const fresh=`<div class="la-fresh"><span class="${oAge>3?'old':'ok'}">订单到 Orders up to <b>${md(D.E)}</b> ${oAge>3?`⚠ ${oAge} 天没更新`:'✓'}</span>
+    <span class="${!R.Sd||sAge>7||ddiff(D.E,R.Sd)>3?'old':'ok'}">库存 Stock <b>${R.Sd?md(R.Sd):'还没导入 not imported'}</b> ${!R.Sd?'⚠ 补货 / 断货 / 清货要等导入库存表':sAge>7?`⚠ ${sAge} 天没更新`:'✓'}</span></div>`;
+  let h=`<div class="card">${linoImportBox(fresh)}
+    <div class="la-dk"><div><div class="v">${R.noStock?'—':peso(R.stockVal)}</div><div class="l">压在仓库的货（库存 × ₱${D.S.cost_per_yard}）<br>Money in stock</div></div>
+      <div><div class="v">${fmt1(R.y14)} 码</div><div class="l">近 14 天每天卖（所有店）<br>Yards / day, last 14 days</div></div>
+      <div><div class="v">${peso(R.p14)}</div><div class="l">近 14 天每天毛利<br>Profit / day, last 14 days</div></div></div></div>`;
+  const sec=(title,rule,body,empty)=>`<div class="card la-dsec"><h3>${title}</h3><div class="la-rule">${rule}</div>${body||`<div class="la-empty">${empty}</div>`}</div>`;
+  const tbl=(head,rows)=>rows.length?`<table class="host-tbl la-dt"><thead><tr>${head.map(x=>`<th${x[1]?' class="num"':''}>${x[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`:'';
+  if(!R.noStock){
+    // ① 补货
+    h+=sec(`① 要补货 Reorder（${R.buy.length}）`,`够卖不到 ${R.low} 天就提醒，建议补到够卖 ${R.tgt} 天（已扣掉在途）· Lasts < ${R.low} days → order up to ${R.tgt} days`,
+      tbl([['花色 SKU'],['日均 Yards/day',1],['库存 Stock',1],['还够卖 Lasts',1],['建议补 Order',1],['']],R.buy.map(it=>`<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码${outNote(it)}</td><td class="num">${yd(it.avail)}${it.transit?`<div class="la-note">在途 ${yd(it.transit)}</div>`:''}</td><td class="num"><b>${dayTxt(it.cover)}</b></td><td class="num"><span class="la-go buy">补 ${yd(it.need)}</span></td><td><button class="la-sbtn pri" onclick="laMark('${esc(it.sk.sku)}','ordered')" title="订了货就点，${MUTE_DAYS} 天内不再提醒">✓ 已订 Ordered</button></td></tr>`)),
+      '✅ 没有要补的 · Nothing to reorder');
+    // ② 断货
+    h+=sec(`② 断货了，补不补？Out of stock（${R.out.length}）`,`库存是 0，最近 45 天还有销量。补就点「已订」，以后都不进了就点「不再进」· Stock is 0 but sold recently`,
+      tbl([['花色 SKU'],['断货前日均 Yards/day before',1],['最后出单 Last sale',1],['补的话 If reorder',1],['']],R.out.map(it=>`<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg30)} 码</td><td class="num">${md(it.lastSale)}</td><td class="num">补 ${yd(it.need)}<div class="la-note">够卖 ${R.tgt} 天</div></td><td><button class="la-sbtn pri" onclick="laMark('${esc(it.sk.sku)}','ordered')">✓ 已订 Ordered</button> <button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','stop')">🚫 不再进 Stop</button></td></tr>`)),
+      '✅ 没有断货的 · Nothing out of stock');
+    // ③ 清货
+    const big=R.clear.filter(x=>x.val>=1000),small=R.clear.filter(x=>x.val<1000);
+    const crow=it=>{let act;
+      if(it.cut&&it.cutDays<7)act=`<span class="la-note">${md(it.cut.date)} 已降价，${md(addD(it.cut.date,7))} 再看 · wait</span>`;
+      else{const res=it.cut?`<div class="la-note">${md(it.cut.date)} 降价后：日均 ${fmt1(it.cutB)} → ${fmt1(it.cutA)} 码</div>`:'';
+        act=(!it.prices.length?`<span class="la-go cut">先上架</span><div class="la-note">价格表里没有一家店上架 · Not listed in any store</div>`:it.next!=null?`<span class="la-go cut">降到 ₱${linoFmt(it.next)}</span><div class="la-note">降一档，7 天后看效果</div>`:`<span class="la-note">已经是最低档 Lowest tier</span>`)+res}
+      return `<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码${it.soldDead===0?`<div class="la-warn">${R.dead} 天一码没卖</div>`:''}</td><td class="num">${yd(it.avail)}</td><td class="num">${dayTxt(it.cover)}</td><td class="num"><b>${peso(it.val)}</b></td><td class="num">${priceTxt(it)}</td><td>${act}</td></tr>`};
+    const chead=[['花色 SKU'],['日均 Yards/day',1],['库存 Stock',1],['还够卖 Lasts',1],['压了 Money',1],['现价 Price',1],['建议 Do']];
+    h+=sec(`③ 要清货 Clear stock（${R.clear.length}）`,`够卖超过 ${R.clr} 天，或 ${R.dead} 天一码没卖。按压的钱从多到少排，在这里的不会提醒补货 · Lasts > ${R.clr} days or no sales in ${R.dead} days`,
+      big.length||small.length?tbl(chead,big.map(crow))+(small.length?`<details class="la-qlist"><summary>压货不到 ₱1,000 的还有 ${small.length} 个 · ${small.length} more under ₱1,000</summary>${tbl(chead,small.map(crow))}</details>`:''):'',
+      '✅ 没有压货 · No overstock');
+  }
+  // ④ 调价试验
+  const vtx={wait:t=>`⏳ 进行中，${md(addD(t.date,7))} 出结果 · running`,small:()=>'量太小，看不出来 · too few sales to tell',
+    good:t=>`<span class="la-go up">✅ 有效</span>，可以推广到其他店 · worked`,bad:t=>`<span class="la-go buy">❌ 没用</span>，建议改回 ₱${linoFmt(t.list[0].from)} · revert`,same:()=>'➖ 差不多 · no clear change'};
+  const pc=x=>x==null?'—':(x>=0?'+':'')+(x*100).toFixed(0)+'%';
+  const trows=R.tests.map(t=>`<tr><td>${dImg(lino.skus.find(s=>s.sku===t.sku)||{sku:t.sku})}</td><td>${md(t.date)} ${t.up?'涨价 up':'降价 down'}<div class="la-note">${t.stores.map(lbl).map(esc).join('、')}：₱${linoFmt(t.list[0].from)} → ₱${linoFmt(t.list[0].to)}</div></td>
+    <td class="num">${pc(t.cChg)}<div class="la-note">${fmt1(t.cbq)} → ${fmt1(t.caq)} 码/天</div></td><td class="num">${t.nO?pc(t.oChg):'—'}<div class="la-note">${t.nO?t.nO+' 家店':'没有可比的店'}</div></td>
+    <td class="num">${peso(t.cbp)} → ${peso(t.cap)}</td><td>${vtx[t.v](t)}</td></tr>`);
+  const rrows=R.raise.map(it=>{const two=[...it.prices].sort((a,b)=>a.p-b.p).slice(0,2).map(x=>{const up=LADDER.find(v=>v>x.p+0.01);return up?`${esc(x.s.label)} ₱${linoFmt(x.p)} → <b>₱${linoFmt(up)}</b>`:null}).filter(Boolean);
+    return two.length?`<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码</td><td class="num">${dayTxt(it.cover)}</td><td><span class="la-go up">试涨 Try up</span>：${two.join('、')}</td></tr>`:''}).filter(Boolean);
+  h+=sec(`④ 调价试验 Price tests`,`价格表一改价就自动对比：改了价的店 vs 没改的店，各看前后 7 天。值不值看「改价店每天赚多少」，已经扣掉了整体变化 · Changed stores vs unchanged, 7 days before / after`,
+    (trows.length?tbl([['花色 SKU'],['改价 Change'],['改价店销量 Changed',1],['其他店销量 Others',1],['改价店每天赚 Profit/day',1],['结果 Result']],trows):'<div class="la-empty">最近 20 天没有改价 · No price changes in 20 days</div>')
+    +(rrows.length?`<div class="sec-title" style="margin-top:14px">可以试涨价 Worth trying a higher price</div><div class="la-rule">每天卖 3 码以上、库存够卖 ${R.tgt} 天以上、14 天内没调过价。先在最便宜的 1～2 家店涨一档，7 天后这里会出结果 · Raise 1–2 cheapest stores one tier first</div>${tbl([['花色 SKU'],['日均 Yards/day',1],['还够卖 Lasts',1],['建议 Do']],rrows)}`:''),'');
+  // 已订 / 不再进
+  const ex=[];
+  if(R.muted.length)ex.push(`✓ 已订货，${MUTE_DAYS} 天内不提醒 Ordered：`+R.muted.map(it=>`<b>${esc(it.sk.sku)}</b>（${md(new Date(new Date(it.sk.ordered_at).getTime()+8*3600000).toISOString().slice(0,10))} 订）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','unorder')">撤销 Undo</button>`).join('　'));
+  if(R.stopped.length)ex.push(`<details><summary>🚫 不再进货的花色 Not restocking（${R.stopped.length}）</summary>`+R.stopped.map(it=>`<b>${esc(it.sk.sku)}</b>（库存 ${yd(it.avail)}）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','resume')">恢复 Resume</button>`).join('　')+'</details>');
+  if(ex.length)h+=`<div class="card la-muted">${ex.join('<br>')}</div>`;
+  return h;
+}
+window.laMark=async function(sku,act){
+  const body={ordered:{ordered_at:new Date().toISOString()},unorder:{ordered_at:null},stop:{no_restock:true},resume:{no_restock:false}}[act];
+  const r=await sb.patch('tks_lino_skus',{sku:encodeURIComponent(sku)},body).catch(()=>null);
+  if(!Array.isArray(r)||!r.length){toast('❌ 失败，请先运行 sql/2026-12-29_lino_stock.sql · Failed');return}
+  const k=lino.skus.find(s=>s.sku===sku);if(k)Object.assign(k,body);
+  toast({ordered:`✓ ${sku} 已订，${MUTE_DAYS} 天内不再提醒`,unorder:'已撤销 Undone',stop:`🚫 ${sku} 不再进货`,resume:'已恢复 Resumed'}[act]);
+  render(document.getElementById('linoBody'));
+};
+window.laOpenDetail=function(sku){LA.open=true;const m=document.getElementById('laMore');if(m&&!m.open)m.open=true;laDetail(sku)};
+
+window.laToggle=function(el){LA.open=el.open;if(el.open&&LA.view==='quad'&&!LA.qchart)drawQuad(LA.data,LA.data.win[LA.win])};
+window.laState=()=>LA; // 测试 / 排查用
 })();
