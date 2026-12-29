@@ -491,7 +491,19 @@ function decide(D){
   const R={Sd,low,tgt,clr,dead,buy:[],out:[],clear:[],raise:[],muted:[],stopped:[],tests:[],stockVal:0,noStock:!stock.length};
   const nowMs=Date.now();
   const stores=lino.stores.filter(s=>s.is_active);
-  for(const sk of lino.skus){
+  // 同色组：两家供应商能互相替换的花色，销量和库存加在一起算（组名一样 = 同一组；只有 1 个的不算组）
+  const gm={},units=[];
+  for(const sk of lino.skus){const g=String(sk.grp||'').trim();if(g)(gm[g]=gm[g]||[]).push(sk);else units.push(sk)}
+  for(const g in gm){const m=gm[g];if(m.length<2){units.push(m[0]);continue}
+    const key='G:'+g,sd={},snapsBy={};
+    for(const x of m){for(const [d,v] of Object.entries(D.skuDay[x.sku]||{}))sd[d]=(sd[d]||0)+v;
+      for(const r of by[x.sku]||[]){const t=snapsBy[r.d]||(snapsBy[r.d]={d:r.d,avail:0,transit:0});t.avail+=r.avail;t.transit+=r.transit}}
+    D.skuDay[key]=sd;by[key]=Object.values(snapsBy).sort((a,b)=>a.d<b.d?-1:1);
+    const img=m.find(x=>x.image_thumb||x.image_src)||{},ord=m.map(x=>x.ordered_at).filter(Boolean).sort().pop()||null;
+    units.push({sku:key,grp:g,members:m,image_src:img.image_src,image_thumb:img.image_thumb,ordered_at:ord,no_restock:m.every(x=>x.no_restock)});
+  }
+  for(const sk of units){
+    const mem=sk.members||[sk],memSkus=mem.map(x=>x.sku);
     const snaps=by[sk.sku];if(!snaps||snaps[snaps.length-1].d!==Sd)continue;   // 最新库存表里没有的花色不判断
     const L=snaps[snaps.length-1],st=outDaysOf(D,sk.sku,snaps,addD(D.E,-44));
     const r14=rateOf(D,sk.sku,st,14),r30=rateOf(D,sk.sku,st,30);
@@ -500,8 +512,10 @@ function decide(D){
     let soldDead=0;for(let i=0;i<dead;i++)soldDead+=sd[addD(D.E,-i)]||0;
     const have=L.avail+L.transit,cover=avg>0?have/avg:Infinity;
     const muted=sk.ordered_at&&nowMs-new Date(sk.ordered_at).getTime()<MUTE_DAYS*DAY;
-    const prices=stores.map(s=>({s,p:lino.prices[sk.sku+'||'+s.store]})).filter(x=>x.p!=null);
-    const it={sk,avail:L.avail,transit:L.transit,avg,out14:r14.out,cover,lastSale,soldDead,prices,val:L.avail*cost,avg30:r30.avg};
+    // 组：每家店取组里最低的挂价
+    const prices=stores.map(s=>{const ps=memSkus.map(k=>lino.prices[k+'||'+s.store]).filter(p=>p!=null);return {s,p:ps.length?Math.min(...ps):null}}).filter(x=>x.p!=null);
+    const parts=sk.members?mem.map(x=>{const r=(by[x.sku]||[]).find(y=>y.d===Sd);return {sku:x.sku,avail:r?r.avail:0}}):null;
+    const it={sk,memSkus,parts,avail:L.avail,transit:L.transit,avg,out14:r14.out,cover,lastSale,soldDead,prices,val:L.avail*cost,avg30:r30.avg};
     R.stockVal+=it.val;
     if(sk.no_restock)R.stopped.push(it);
     if(L.avail<=0){
@@ -510,14 +524,14 @@ function decide(D){
     }
     if(!sk.no_restock&&avg>0&&cover<low){it.need=Math.max(1,Math.ceil(avg*tgt-have));(muted?R.muted:R.buy).push(it);continue}
     if(cover>clr||soldDead===0){clearInfo(D,it);R.clear.push(it);continue}
-    const recent=D.changes.some(c=>c.sku===sk.sku&&ddiff(D.E,c.date)<14);
+    const recent=D.changes.some(c=>memSkus.includes(c.sku)&&ddiff(D.E,c.date)<14);
     if(avg>=3&&cover>=tgt&&!recent&&prices.length>=2)R.raise.push(it);
   }
   R.buy.sort((a,b)=>a.cover-b.cover);R.out.sort((a,b)=>b.avg30-a.avg30);R.clear.sort((a,b)=>b.val-a.val);
   R.raise.sort((a,b)=>b.avg-a.avg);R.raise=R.raise.slice(0,5);
   R.tests=tests(D);
   // 近 14 天：日均码数（所有店）、每天毛利
-  let y14=0;for(const sku in D.skuDay)for(let i=0;i<14;i++)y14+=D.skuDay[sku][addD(D.E,-i)]||0;
+  let y14=0;for(const sku in D.skuDay)if(!sku.startsWith('G:'))for(let i=0;i<14;i++)y14+=D.skuDay[sku][addD(D.E,-i)]||0;
   R.y14=y14/14;R.p14=Object.values(D.win[14].skuTot).reduce((a,t)=>a+t.profit,0)/14;
   return R;
 }
@@ -525,7 +539,7 @@ function decide(D){
 function clearInfo(D,it){
   const ps=it.prices.map(x=>x.p);it.pmin=ps.length?Math.min(...ps):null;it.pmax=ps.length?Math.max(...ps):null;
   it.next=it.pmax!=null?[...LADDER].reverse().find(x=>x<it.pmax-0.01)??null:null;
-  const cut=D.changes.filter(c=>c.sku===it.sk.sku&&c.from!=null&&c.to!=null&&c.to<c.from).sort((a,b)=>a.date<b.date?1:-1)[0];
+  const cut=D.changes.filter(c=>it.memSkus.includes(c.sku)&&c.from!=null&&c.to!=null&&c.to<c.from).sort((a,b)=>a.date<b.date?1:-1)[0];
   if(cut){it.cut=cut;const days=ddiff(D.E,cut.date)+1;it.cutDays=days;
     if(days>=7){const sd=D.skuDay[it.sk.sku]||{};let b=0,a=0;for(let i=1;i<=7;i++)b+=sd[addD(cut.date,-i)]||0;for(let i=0;i<7;i++)a+=sd[addD(cut.date,i)]||0;it.cutB=b/7;it.cutA=a/7}}
 }
@@ -552,11 +566,14 @@ function tests(D){
   return out.sort((a,b)=>a.date<b.date?1:-1).slice(0,10);
 }
 
-function dImg(sk){const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy" onclick="linoZoom('${esc(sk.sku)}')">`:''}<div><a class="host-link" onclick="laOpenDetail('${esc(sk.sku)}')">${esc(sk.sku)}</a> <button class="lino-del" title="复制 Copy" onclick="linoCopySku('${esc(sk.sku)}',this)">✂️</button></div></div>`}
+function dImg(sk){
+  if(sk.members){const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy">`:''}<div><b>🔗 ${esc(sk.grp)}</b> <span class="la-note">同色组 Same-color group</span><div class="la-note">${sk.members.map(x=>`<a class="host-link" onclick="laOpenDetail('${esc(x.sku)}')">${esc(x.sku)}</a>`).join(' + ')}</div></div></div>`}
+  const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy" onclick="linoZoom('${esc(sk.sku)}')">`:''}<div><a class="host-link" onclick="laOpenDetail('${esc(sk.sku)}')">${esc(sk.sku)}</a> <button class="lino-del" title="复制 Copy" onclick="linoCopySku('${esc(sk.sku)}',this)">✂️</button></div></div>`}
 const yd=n=>fmt0(n)+' 码';
 const dayTxt=c=>c===Infinity?'—':c<1?'不到 1 天':fmt0(c)+' 天';
 const priceTxt=it=>it.pmin==null?'没上架':it.pmin===it.pmax?'₱'+linoFmt(it.pmin):'₱'+linoFmt(it.pmin)+'–'+linoFmt(it.pmax);
 const lbl=st=>(lino.stores.find(s=>s.store===st)||{label:st}).label;
+const partsNote=it=>it.parts?`<div class="la-note">${it.parts.map(p=>esc(p.sku)+' '+fmt0(p.avail)).join(' / ')}</div>`:'';
 const outNote=it=>it.out14?`<div class="la-warn">⚠ 近 14 天断货 ${it.out14} 天，已扣除</div>`:'';
 
 function decideHtml(D){
@@ -573,7 +590,7 @@ function decideHtml(D){
   if(!R.noStock){
     // ① 补货
     h+=sec(`① 要补货 Reorder（${R.buy.length}）`,`够卖不到 ${R.low} 天就提醒，建议补到够卖 ${R.tgt} 天（已扣掉在途）· Lasts < ${R.low} days → order up to ${R.tgt} days`,
-      tbl([['花色 SKU'],['日均 Yards/day',1],['库存 Stock',1],['还够卖 Lasts',1],['建议补 Order',1],['']],R.buy.map(it=>`<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码${outNote(it)}</td><td class="num">${yd(it.avail)}${it.transit?`<div class="la-note">在途 ${yd(it.transit)}</div>`:''}</td><td class="num"><b>${dayTxt(it.cover)}</b></td><td class="num"><span class="la-go buy">补 ${yd(it.need)}</span></td><td><button class="la-sbtn pri" onclick="laMark('${esc(it.sk.sku)}','ordered')" title="订了货就点，${MUTE_DAYS} 天内不再提醒">✓ 已订 Ordered</button></td></tr>`)),
+      tbl([['花色 SKU'],['日均 Yards/day',1],['库存 Stock',1],['还够卖 Lasts',1],['建议补 Order',1],['']],R.buy.map(it=>`<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码${outNote(it)}</td><td class="num">${yd(it.avail)}${partsNote(it)}${it.transit?`<div class="la-note">在途 ${yd(it.transit)}</div>`:''}</td><td class="num"><b>${dayTxt(it.cover)}</b></td><td class="num"><span class="la-go buy">补 ${yd(it.need)}</span></td><td><button class="la-sbtn pri" onclick="laMark('${esc(it.sk.sku)}','ordered')" title="订了货就点，${MUTE_DAYS} 天内不再提醒">✓ 已订 Ordered</button></td></tr>`)),
       '✅ 没有要补的 · Nothing to reorder');
     // ② 断货
     h+=sec(`② 断货了，补不补？Out of stock（${R.out.length}）`,`库存是 0，最近 45 天还有销量。补就点「已订」，以后都不进了就点「不再进」· Stock is 0 but sold recently`,
@@ -585,7 +602,7 @@ function decideHtml(D){
       if(it.cut&&it.cutDays<7)act=`<span class="la-note">${md(it.cut.date)} 已降价，${md(addD(it.cut.date,7))} 再看 · wait</span>`;
       else{const res=it.cut?`<div class="la-note">${md(it.cut.date)} 降价后：日均 ${fmt1(it.cutB)} → ${fmt1(it.cutA)} 码</div>`:'';
         act=(!it.prices.length?`<span class="la-go cut">先上架</span><div class="la-note">价格表里没有一家店上架 · Not listed in any store</div>`:it.next!=null?`<span class="la-go cut">降到 ₱${linoFmt(it.next)}</span><div class="la-note">降一档，7 天后看效果</div>`:`<span class="la-note">已经是最低档 Lowest tier</span>`)+res}
-      return `<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码${it.soldDead===0?`<div class="la-warn">${R.dead} 天一码没卖</div>`:''}</td><td class="num">${yd(it.avail)}</td><td class="num">${dayTxt(it.cover)}</td><td class="num"><b>${peso(it.val)}</b></td><td class="num">${priceTxt(it)}</td><td>${act}</td></tr>`};
+      return `<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码${it.soldDead===0?`<div class="la-warn">${R.dead} 天一码没卖</div>`:''}</td><td class="num">${yd(it.avail)}${partsNote(it)}</td><td class="num">${dayTxt(it.cover)}</td><td class="num"><b>${peso(it.val)}</b></td><td class="num">${priceTxt(it)}</td><td>${act}</td></tr>`};
     const chead=[['花色 SKU'],['日均 Yards/day',1],['库存 Stock',1],['还够卖 Lasts',1],['压了 Money',1],['现价 Price',1],['建议 Do']];
     h+=sec(`③ 要清货 Clear stock（${R.clear.length}）`,`够卖超过 ${R.clr} 天，或 ${R.dead} 天一码没卖。按压的钱从多到少排，在这里的不会提醒补货 · Lasts > ${R.clr} days or no sales in ${R.dead} days`,
       big.length||small.length?tbl(chead,big.map(crow))+(small.length?`<details class="la-qlist"><summary>压货不到 ₱1,000 的还有 ${small.length} 个 · ${small.length} more under ₱1,000</summary>${tbl(chead,small.map(crow))}</details>`:''):'',
@@ -605,16 +622,18 @@ function decideHtml(D){
     +(rrows.length?`<div class="sec-title" style="margin-top:14px">可以试涨价 Worth trying a higher price</div><div class="la-rule">每天卖 3 码以上、库存够卖 ${R.tgt} 天以上、14 天内没调过价。先在最便宜的 1～2 家店涨一档，7 天后这里会出结果 · Raise 1–2 cheapest stores one tier first</div>${tbl([['花色 SKU'],['日均 Yards/day',1],['还够卖 Lasts',1],['建议 Do']],rrows)}`:''),'');
   // 已订 / 不再进
   const ex=[];
-  if(R.muted.length)ex.push(`✓ 已订货，${MUTE_DAYS} 天内不提醒 Ordered：`+R.muted.map(it=>`<b>${esc(it.sk.sku)}</b>（${md(new Date(new Date(it.sk.ordered_at).getTime()+8*3600000).toISOString().slice(0,10))} 订）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','unorder')">撤销 Undo</button>`).join('　'));
-  if(R.stopped.length)ex.push(`<details><summary>🚫 不再进货的花色 Not restocking（${R.stopped.length}）</summary>`+R.stopped.map(it=>`<b>${esc(it.sk.sku)}</b>（库存 ${yd(it.avail)}）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','resume')">恢复 Resume</button>`).join('　')+'</details>');
+  if(R.muted.length)ex.push(`✓ 已订货，${MUTE_DAYS} 天内不提醒 Ordered：`+R.muted.map(it=>`<b>${esc(it.sk.grp?'🔗 '+it.sk.grp:it.sk.sku)}</b>（${md(new Date(new Date(it.sk.ordered_at).getTime()+8*3600000).toISOString().slice(0,10))} 订）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','unorder')">撤销 Undo</button>`).join('　'));
+  if(R.stopped.length)ex.push(`<details><summary>🚫 不再进货的花色 Not restocking（${R.stopped.length}）</summary>`+R.stopped.map(it=>`<b>${esc(it.sk.grp?'🔗 '+it.sk.grp:it.sk.sku)}</b>（库存 ${yd(it.avail)}）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','resume')">恢复 Resume</button>`).join('　')+'</details>');
   if(ex.length)h+=`<div class="card la-muted">${ex.join('<br>')}</div>`;
   return h;
 }
 window.laMark=async function(sku,act){
   const body={ordered:{ordered_at:new Date().toISOString()},unorder:{ordered_at:null},stop:{no_restock:true},resume:{no_restock:false}}[act];
-  const r=await sb.patch('tks_lino_skus',{sku:encodeURIComponent(sku)},body).catch(()=>null);
-  if(!Array.isArray(r)||!r.length){toast('❌ 失败，请先运行 sql/2026-12-29_lino_stock.sql · Failed');return}
-  const k=lino.skus.find(s=>s.sku===sku);if(k)Object.assign(k,body);
+  const g=sku.startsWith('G:')?sku.slice(2):null;
+  const r=await sb.patch('tks_lino_skus',g?{grp:encodeURIComponent(g)}:{sku:encodeURIComponent(sku)},body).catch(()=>null);
+  if(!Array.isArray(r)||!r.length){toast('❌ 失败 Failed');return}
+  for(const k of lino.skus)if(g?k.grp===g:k.sku===sku)Object.assign(k,body);
+  if(g)sku='🔗 '+g;
   toast({ordered:`✓ ${sku} 已订，${MUTE_DAYS} 天内不再提醒`,unorder:'已撤销 Undone',stop:`🚫 ${sku} 不再进货`,resume:'已恢复 Resumed'}[act]);
   render(document.getElementById('linoBody'));
 };

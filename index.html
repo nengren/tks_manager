@@ -648,7 +648,7 @@ function loadScriptOnce(src){
 }
 /* 按需加载的页面：打开时才下载对应文件（版本号随发布更新，避免缓存旧文件） */
 // 版本号：每次更新都改，格式 V年.月.日-当天第几版；页面右上角显示，也用来让浏览器拿新文件
-const APP_VER='V2026.12.29-1';
+const APP_VER='V2026.12.29-2';
 document.addEventListener('DOMContentLoaded',()=>{const v=document.getElementById('appVer');if(v)v.textContent=APP_VER;
   const m=document.getElementById('mainBody');if(m)['pointerdown','keydown','input'].forEach(ev=>m.addEventListener(ev,()=>{swrTouched=true},true))});
 async function rAssetsLazy(el){
@@ -2604,6 +2604,7 @@ async function linoRenderData(){
     <div style="font-size:.85rem">没有图片的在售 SKU · Active SKUs without image: <b>${noImg}</b> · 待生成小图 Need thumbnail: <b>${needThumb}</b></div>
     ${needThumb?`<button class="btn btn-pri btn-sm" style="width:auto;margin-top:8px" onclick="linoMakeThumbs()">生成小图 Generate thumbnails</button>`:''}
     <div id="linoThumbLog" class="hm-sub" style="margin-top:6px">小图约 8KB 一张，价格表打开更快；如果马帮图片服务器不允许，就继续直接显示原图 · Thumbnails make the table faster; if Mabang blocks it, original images are shown instead</div></div>
+  ${linoGroupCard()}
   <div class="card"><div class="sec-title" style="margin-top:0">🏪 店铺列 Store columns</div>
     <div style="font-size:.8rem;color:var(--text3);margin-bottom:8px">取消勾选 = 价格表里隐藏这家店 · Uncheck to hide a store from the price table</div>
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><input type="text" id="linoNewStore" placeholder="新店铺：填马帮里的店铺名，例如 tk-newshop#20 · New store: exact Mabang store name" style="flex:1;min-width:260px;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">
@@ -2613,6 +2614,34 @@ async function linoRenderData(){
     <div style="font-size:.8rem;color:var(--text3);margin-bottom:8px">停用的 SKU 默认不显示在价格表里 · Inactive SKUs are hidden in the price table by default</div>
     ${lino.skus.map(s=>`<label style="display:inline-flex;gap:4px;align-items:center;margin:3px 12px 3px 0;font-size:.8rem"><input type="checkbox" ${s.is_active?'checked':''} onchange="linoToggle('skus','sku','${esc(s.sku)}',this.checked)">${esc(s.sku)}${lino.skus&&Object.keys(lino.recent).some(k=>k.startsWith(s.sku+'||'))?'':' <span style="color:var(--text3)">(30天无销量)</span>'}</label>`).join('')}</div>`;
   box.innerHTML=h;
+}
+/* 同色组：两家供应商能互相替换着发的花色。组名一样 = 同一组，分析页按组算补货 / 断货 / 清货 */
+function linoGroupCard(){
+  const gm={};for(const k of lino.skus){const g=String(k.grp||'').trim();if(g)(gm[g]=gm[g]||[]).push(k.sku)}
+  const names=Object.keys(gm).sort();
+  return `<div class="card"><div class="sec-title" style="margin-top:0">🔗 同色组 Same-color groups</div>
+    <div style="font-size:.8rem;color:var(--text3);margin-bottom:8px">两家供应商颜色一样、可以互相替换着发的花色放进同一组。分析页会把组里的销量和库存加起来算补货 / 断货 / 清货 · SKUs that can replace each other: sales and stock are added up</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <input id="linoGrpName" list="linoGrpNames" placeholder="组名，例如 灰木纹 · Group name" style="width:200px;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">
+      <datalist id="linoGrpNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+      <input id="linoGrpSku" list="linoGrpSkus" placeholder="SKU，例如 Li-K-12401B" style="width:220px;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit">
+      <datalist id="linoGrpSkus">${lino.skus.filter(k=>!k.grp).map(k=>`<option value="${esc(k.sku)}">`).join('')}</datalist>
+      <button class="btn btn-pri btn-sm" style="width:auto" onclick="linoGrpAdd()">➕ 加入这一组 Add to group</button></div>
+    ${names.length?names.map(n=>`<div style="margin:6px 0;font-size:.88rem"><b>🔗 ${esc(n)}</b>：${gm[n].map(k=>`<span style="display:inline-flex;align-items:center;gap:2px;margin-right:10px">${esc(k)}<button class="lino-del" title="移出这一组 Remove" onclick="linoGrpSet('${esc(k)}',null)">✕</button></span>`).join('')}${gm[n].length<2?' <span style="color:#b45309;font-size:.78rem">⚠ 只有 1 个，再加一个才算组 · add one more</span>':''}</div>`).join(''):'<div style="font-size:.85rem;color:var(--text3)">还没有同色组 · No groups yet</div>'}</div>`;
+}
+async function linoGrpAdd(){
+  const g=document.getElementById('linoGrpName').value.trim(),sku=document.getElementById('linoGrpSku').value.trim();
+  if(!g||!sku){toast('请填组名和 SKU · Fill in both');return}
+  const k=lino.skus.find(x=>x.sku===sku);if(!k){toast('没有这个 SKU · SKU not found');return}
+  if(k.grp&&k.grp!==g){toast(`${sku} 已经在「${k.grp}」组，先移出 · Already in another group`);return}
+  await linoGrpSet(sku,g);
+  const n=document.getElementById('linoGrpName');if(n)n.value=g;
+}
+async function linoGrpSet(sku,g){
+  const r=await sb.patch('tks_lino_skus',{sku:encodeURIComponent(sku)},{grp:g}).catch(()=>null);
+  if(!Array.isArray(r)||!r.length){toast('❌ 失败，请先运行 sql/2026-12-29_lino_groups.sql · Failed');return}
+  const k=lino.skus.find(x=>x.sku===sku);if(k)k.grp=g;
+  toast(g?`✅ ${sku} → 🔗 ${g}`:`已移出 Removed`);await linoRenderData();
 }
 async function linoToggle(tbl,col,val,on){
   const r=await sb.patch('tks_lino_'+tbl,{[col]:encodeURIComponent(val)},{is_active:on}).catch(()=>null);
