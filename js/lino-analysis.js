@@ -204,7 +204,7 @@ function render(box){
   if(LA.view==='quad')h+=quadHtml(D,W);
   else if(LA.view==='rank')h+=rankHtml(D,W);
   else h+=matrixHtml(D,W,nStar,nFlag);
-  h+='<div id="laDetail"></div></details>'+settingsHtml(D.S);
+  h+='<div id="laDetail"></div></details>'+boxCard()+settingsHtml(D.S);
   box.innerHTML=h;
   if(LA.view==='quad'&&LA.open)drawQuad(D,W);
   if(LA.detail)laDetail(LA.detail,true);
@@ -708,4 +708,85 @@ window.laOpenDetail=function(sku){LA.open=true;const m=document.getElementById('
 
 window.laToggle=function(el){LA.open=el.open;if(el.open&&LA.view==='quad'&&!LA.qchart)drawQuad(LA.data,LA.data.win[LA.win])};
 window.laState=()=>LA; // 测试 / 排查用
+/* ============================================================
+   🚢 装柜参考（只装 Li-K）
+   主力 = 真正能打：近 4 周每天 ≥ 50 码（都在 ₱79 以上卖出来）、近 8 周每周都在卖、
+          近 4 个月每个月都有份额且没有哪个月掉到 4 个月平均的一半以下、最近 2 个月没比前 3 个月掉超过 30%
+   替补 = 稳定选手：同样的稳定条件，每天 ≥ 30 码
+   装法：花色越少越好 → 主力按卖得多到少，一个一个装满它的缺口，装满一柜就停；主力装不满才用替补
+   缺口 = 日均 × (路上天数 + 到下一柜天数 + 安全天数) − 库存 − 在途（马帮采购单的在途会自动算进去）
+   ============================================================ */
+const BOX={rolls:1290,yPerRoll:28,transit:30,next:30,safe:7,weekly:null};
+window.laBoxOpen=async function(el){
+  if(!el.open)return;const box=document.getElementById('laBoxBody');
+  if(!BOX.weekly){box.innerHTML='<div class="la-empty">⏳ 读取 6 个月数据… Loading</div>';
+    try{BOX.weekly=await getAll('tks_lino_weekly','select=week_start,sku,qty&week_start=gte.'+addD(LA.data.E,-200)+'&order=week_start.asc')}
+    catch(e){box.innerHTML='<div class="la-empty">❌ 读不到按周数据，请先运行 sql/2026-12-30_lino_weekly.sql</div>';return}}
+  box.innerHTML=boxHtml(LA.data);
+};
+window.laBoxSet=function(k,v){v=+v;if(!(v>0))return;BOX[k]=v;document.getElementById('laBoxBody').innerHTML=boxHtml(LA.data)};
+function boxPlan(D){
+  const E=D.E,cur=E.slice(0,7);
+  // 月份额（本月和前 5 个月），按周汇总分到周一所在的月
+  const mons=[];for(let i=5;i>=0;i--){const d=new Date(cur+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-i);mons.push(d.toISOString().slice(0,7))}
+  const mq={},mt={};for(const r of BOX.weekly){const m=String(r.week_start).slice(0,7);if(!mons.includes(m))continue;const q=+r.qty||0;(mq[r.sku]=mq[r.sku]||{})[m]=(mq[r.sku]&&mq[r.sku][m]||0)+q;mt[m]=(mt[m]||0)+q}
+  // 最新库存
+  const stock=Array.isArray(D.stock)?D.stock:[],Sd=stock.length?String(stock[stock.length-1].snap_date).slice(0,10):null,st={};
+  for(const r of stock)if(String(r.snap_date).slice(0,10)===Sd)st[r.sku]={a:+r.avail||0,t:+r.transit||0};
+  // 同色组：整组算，装在组里卖得最多的 Li-K 花色名下
+  const gm={};for(const k of lino.skus){const g=String(k.grp||'').trim();if(g)(gm[g]=gm[g]||[]).push(k.sku)}
+  const units=[],used=new Set();
+  for(const g in gm){const m=gm[g];if(m.length<2)continue;const lk=m.filter(s=>s.startsWith('Li-K'));if(!lk.length){m.forEach(s=>used.add(s));continue}
+    units.push({name:'🔗 '+g,members:m});m.forEach(s=>used.add(s))}
+  for(const k of lino.skus)if(k.sku.startsWith('Li-K')&&!used.has(k.sku))units.push({name:null,members:[k.sku]});
+  const sum=(f,u)=>u.members.reduce((a,s)=>a+f(s),0);
+  const out=[];
+  for(const u of units){
+    const sd=s=>D.skuDay[s]||{};
+    let q28=0,k28=0;for(let i=0;i<28;i++){q28+=sum(s=>sd(s)[addD(E,-i)]||0,u);k28+=sum(s=>s.startsWith('Li-K')?sd(s)[addD(E,-i)]||0:0,u)}const avg=q28/28,kShare=q28?k28/q28:1;
+    if(avg<30)continue;
+    let wk=0;for(let w=0;w<8;w++){let t=0;for(let i=0;i<7;i++)t+=sum(s=>sd(s)[addD(E,-(w*7+i))]||0,u);if(t>0)wk++}
+    const share=mons.map(m=>mt[m]?sum(s=>(mq[s]&&mq[s][m])||0,u)/mt[m]:0);   // 6 个月份额
+    const l4=share.slice(2),avg4=l4.reduce((a,b)=>a+b,0)/4,last2=(share[4]+share[5])/2,prev3=(share[1]+share[2]+share[3])/3;
+    let why=null;
+    if(wk<8)why='近 8 周有几周没卖';
+    else if(l4.some(x=>x<=0))why='卖了不到 4 个月（太新）';
+    else if(l4.some(x=>x<avg4*0.5))why='有个月份额掉得很厉害';
+    else if(prev3&&last2<prev3*0.7)why='最近 2 个月在往下掉';
+    const role=why?null:avg>=50?'main':'bench';
+    const main=u.members.filter(s=>s.startsWith('Li-K')).sort((a,b)=>{let x=0,y=0;for(let i=0;i<28;i++){x+=sd(a)[addD(E,-i)]||0;y+=sd(b)[addD(E,-i)]||0}return y-x})[0];
+    const have=sum(s=>(st[s]?st[s].a+st[s].t:0),u),tr=sum(s=>(st[s]?st[s].t:0),u);
+    const gap=Math.max(0,avg*(BOX.transit+BOX.next+BOX.safe)-have);
+    out.push({u,main,avg,kShare,share,why,role,have,tr,gap,gapR:Math.ceil(gap/BOX.yPerRoll)});
+  }
+  out.sort((a,b)=>b.avg-a.avg);
+  // 装柜：主力从卖得多的开始装满缺口，满一柜就停；不够再用替补
+  let left=BOX.rolls;const pick=[];
+  for(const role of ['main','bench'])for(const x of out.filter(x=>x.role===role)){if(left<=0)break;if(!x.gapR)continue;x.load=Math.min(x.gapR,left);left-=x.load;pick.push(x)}
+  return {mons,out,pick,left,Sd};
+}
+function boxHtml(D){
+  const P=boxPlan(D),Y=BOX.yPerRoll,loadY=(BOX.rolls-P.left)*Y,daily=P.pick.reduce((a,x)=>a+x.avg,0);
+  const inp=(k,lbl,w)=>`<label style="font-size:.8rem;color:var(--text2)">${lbl} <input type="number" value="${BOX[k]}" onchange="laBoxSet('${k}',this.value)" style="width:${w||60}px;padding:4px 6px;border:1.5px solid var(--border);border-radius:6px;font-family:inherit"></label>`;
+  const sh=x=>`<span style="font-size:.75rem;color:var(--text2)">${x.share.map(v=>(v*100).toFixed(1)).join(' → ')}%</span>`;
+  const img=s=>{const k=lino.skus.find(y=>y.sku===s)||{};const i=k.image_thumb||k.image_src;return i?`<img src="${esc(i)}" style="width:34px;height:34px;border-radius:6px;object-fit:cover;cursor:zoom-in" onclick="linoZoom('${esc(s)}')">`:''};
+  const name=x=>`<div class="sku" style="display:flex;gap:8px;align-items:center">${img(x.main)}<div><b>${esc(x.main)}</b>${x.u.name?`<div class="la-note">${esc(x.u.name)}：${x.u.members.map(esc).join(' + ')}</div>${x.kShare<0.5?`<div class="la-warn">⚠ 组里 Li-K 自己只卖了 ${fmt0(x.kShare*100)}%，大部分是另一家的花色卖出来的，确认能替换再装</div>`:''}`:''}</div></div>`;
+  const left=P.left>0,need=P.out.filter(x=>x.role).reduce((a,x)=>a+x.gapR,0);
+  let h=`<div style="display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 10px">${inp('rolls','一柜几卷 Rolls',70)}${inp('yPerRoll','每卷几码 Yd/roll')}${inp('transit','路上几天 Transit')}${inp('next','到下一柜几天 Until next')}${inp('safe','安全天数 Safety')}</div>
+    <div style="background:#f0f9ff;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:.92rem">
+      这柜装 <b>${P.pick.length} 个花色</b>，${fmt0(BOX.rolls-P.left)} 卷 = ${fmt0(loadY)} 码；这些花色每天一共卖 ${fmt0(daily)} 码 → 到货后大约够卖 <b>${daily?fmt0(loadY/daily):'—'} 天</b>
+      ${left?`<div class="la-warn" style="font-size:.85rem">⚠ 主力和替补的缺口加起来只有 ${fmt0(BOX.rolls-P.left)} 卷，装不满（还空 ${fmt0(P.left)} 卷）→ 建议晚一点再装，或者把「到下一柜几天」调长</div>`:''}
+      ${!P.Sd?'<div class="la-warn">⚠ 还没导入库存表，缺口没扣库存</div>':''}
+      <div class="la-note">缺口 = 日均 × (${BOX.transit}+${BOX.next}+${BOX.safe} 天) − 库存 − 在途（库存 ${P.Sd?md(P.Sd):'—'}）· 6 个月份额：${P.mons.map(m=>m.slice(5)+'月').join(' → ')}</div></div>`;
+  const rows=P.pick.map(x=>`<tr><td>${x.role==='main'?'<b style="color:#047857">主力</b>':'<span style="color:#b45309">替补</span>'}</td><td>${name(x)}</td><td class="num">${fmt0(x.avg)} 码</td><td>${sh(x)}</td><td class="num">${fmt0(x.have)} 码${x.tr?`<div class="la-note">含在途 ${fmt0(x.tr)}</div>`:''}</td><td class="num">${fmt0(x.gapR)} 卷</td><td class="num"><b>${fmt0(x.load)} 卷</b><div class="la-note">${fmt0(x.load*Y)} 码</div></td></tr>`);
+  h+=`<style>#laBoxBody td.num,#laBoxBody td:first-child,#laBoxBody th{white-space:nowrap}</style><table class="host-tbl la-dt"><thead><tr><th></th><th>花色 SKU</th><th class="num">近 4 周日均</th><th>6 个月份额</th><th class="num">库存+在途</th><th class="num">缺口</th><th class="num">建议装 Load</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="7" class="la-empty">没有可以装的</td></tr>'}</tbody></table>
+    <button class="la-sbtn" style="margin-top:8px" onclick="laBoxCopy()">📋 复制装柜清单 Copy list</button>`;
+  const rest=P.out.filter(x=>!P.pick.includes(x));
+  if(rest.length)h+=`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">这柜没装的 Not loaded（${rest.length}）</summary><table class="host-tbl la-dt"><tbody>${rest.map(x=>`<tr><td>${x.role==='main'?'主力':x.role==='bench'?'替补':'<span class="la-note">不装</span>'}</td><td>${name(x)}</td><td class="num">${fmt0(x.avg)} 码</td><td>${sh(x)}</td><td class="la-note">${x.why?esc(x.why):x.gapR?'这柜装满了，下一柜':'库存够了，不缺'}</td></tr>`).join('')}</tbody></table></details>`;
+  BOX.last=P;return h;
+}
+window.laBoxCopy=function(){const P=BOX.last;if(!P)return;
+  const t=P.pick.map(x=>`${x.main}\t${x.load} 卷\t${x.load*BOX.yPerRoll} 码`).join('\n')+`\n合计\t${BOX.rolls-P.left} 卷`;
+  navigator.clipboard.writeText(t).then(()=>toast('已复制 Copied'),()=>toast('复制失败'))};
+function boxCard(){return `<details class="card la-more" id="laBox" ontoggle="laBoxOpen(this)"><summary>🚢 装柜参考 Container plan（只装 Li-K · 花色越少越好：主力装满，不够才用替补）</summary><div id="laBoxBody" style="margin-top:10px"></div></details>`}
 })();
