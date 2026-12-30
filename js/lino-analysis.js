@@ -28,7 +28,8 @@ if(!document.getElementById('laCss')){const st=document.createElement('style');s
 .la-empty{color:var(--text3);font-size:.85rem;padding:4px 0}.la-muted{font-size:.8rem;color:var(--text2);line-height:1.9}.la-sim .now{background:#fef9c3}
 @media(max-width:760px){.la-qgrid,.la-kpis{grid-template-columns:1fr 1fr}}`;document.head.appendChild(st)}
 const LA={open:false,win:'all',view:'quad',metric:'yards',sort:'yards',tier:'all',detail:null,data:null,charts:[],qchart:null,simP:''};
-const winLabel=w=>w==='all'?'全部 All':w+' 天 days';
+const DAILY_DAYS=90;   // 按天的数据只用最近 90 天；更长的看 tks_lino_weekly（按周汇总）
+const winLabel=w=>w==='all'?'90 天 days':w+' 天 days';
 const DAY=86400000;
 const addD=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
 const fmt0=n=>Math.round(n).toLocaleString();
@@ -57,7 +58,7 @@ async function loadAll(){
   if(!Array.isArray(last)||!last.length)return {empty:true,S};
   const E=last[0].sale_date;
   const [daily,log,stock]=await Promise.all([
-    getAll('tks_lino_daily','select=sale_date,store,sku,qty,orders&order=sale_date.asc'),
+    getAll('tks_lino_daily','select=sale_date,store,sku,qty,orders&sale_date=gte.'+addD(E,-(DAILY_DAYS-1))+'&order=sale_date.asc'),  // 只拉最近 90 天：历史导多少都不会变慢
     getAll('tks_lino_price_log','select=sku,store,old_price,new_price,effective_date,changed_at&order=changed_at.asc'),
     getAll('tks_lino_stock','select=snap_date,sku,avail,transit&snap_date=gte.'+addD(E,-75)+'&order=snap_date.asc').catch(()=>null)
   ]);
@@ -196,7 +197,7 @@ function render(box){
       <div class="hm-sub">利润 = 销售额 × ${(D.keepFactor*100).toFixed(0)}% − 每单 ₱${D.S.per_order_fee} − 成本 ₱${D.S.cost_per_yard}/码 · Profit = sales × ${(D.keepFactor*100).toFixed(0)}% − ₱${D.S.per_order_fee}/order − ₱${D.S.cost_per_yard}/yard<br>
       ${D.first<D.base?`${D.base} 之前的订单按 ${D.base} 当天的价格算 · Orders before ${D.base} use that day's price`:''}</div></div>
     <div class="la-ctrl">
-      ${seg('win',[[7,'7 天 days'],[30,'30 天 days'],['all','全部 All']])}
+      ${seg('win',[[7,'7 天 days'],[30,'30 天 days'],['all','90 天 days']])}
       ${seg('view',[['quad','🎯 四象限 Quadrant'],['rank','🏆 利润排行 Profit ranking'],['matrix','🔢 店铺矩阵 Store matrix']])}
     </div></div>`;
   h+=insightsHtml(D);
