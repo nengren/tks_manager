@@ -570,7 +570,7 @@ function dImg(sk){
   if(sk.members){const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy">`:''}<div><b>🔗 ${esc(sk.grp)}</b> <span class="la-note">同色组 Same-color group</span><div class="la-note">${sk.members.map(x=>`<a class="host-link" onclick="laOpenDetail('${esc(x.sku)}')">${esc(x.sku)}</a>`).join(' + ')}</div></div></div>`}
   const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy" onclick="linoZoom('${esc(sk.sku)}')">`:''}<div><a class="host-link" onclick="laOpenDetail('${esc(sk.sku)}')">${esc(sk.sku)}</a> <button class="lino-del" title="复制 Copy" onclick="linoCopySku('${esc(sk.sku)}',this)">✂️</button></div></div>`}
 const yd=n=>fmt0(n)+' 码';
-const dayTxt=c=>c===Infinity?'—':c<1?'不到 1 天':fmt0(c)+' 天';
+const dayTxt=c=>c===Infinity?'—':c<1?'不到 1 天':c<10?(Math.floor(c*10)/10).toFixed(1)+' 天':fmt0(Math.floor(c))+' 天';  // 往下取，不四舍五入（6.95 天显示 6.9，不显示 7）
 const priceTxt=it=>it.pmin==null?'没上架':it.pmin===it.pmax?'₱'+linoFmt(it.pmin):'₱'+linoFmt(it.pmin)+'–'+linoFmt(it.pmax);
 const lbl=st=>(lino.stores.find(s=>s.store===st)||{label:st}).label;
 const partsNote=it=>it.parts?`<div class="la-note">${it.parts.map(p=>esc(p.sku)+' '+fmt0(p.avail)).join(' / ')}</div>`:'';
