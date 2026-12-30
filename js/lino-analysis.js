@@ -549,7 +549,8 @@ function tests(D){
   const out=[],grp={};
   for(const c of D.changes){if(c.from==null||c.to==null||c.from===c.to||ddiff(D.E,c.date)>20)continue;
     const k=c.sku+'|'+c.date+'|'+(c.to>c.from?'up':'down');(grp[k]=grp[k]||{sku:c.sku,date:c.date,up:c.to>c.from,list:[]}).list.push(c)}
-  const keep=D.keepFactor,S=D.S;
+  const keep=D.keepFactor,S=D.S,ST=storeTotals(D);
+  const stSum=(stores,d0,n)=>{let q=0,p=0;for(const st of stores)for(let i=0;i<n;i++){const x=ST[st]&&ST[st][addD(d0,i)];if(x){q+=x.q;p+=x.p}}return {q,p}};
   for(const k in grp){const g=grp[k];
     const C=new Set(g.list.map(c=>c.store));
     const touched=new Set(D.changes.filter(c=>c.sku===g.sku&&Math.abs(ddiff(c.date,g.date))<=7).map(c=>c.store));
@@ -560,13 +561,76 @@ function tests(D){
     const cb=sum([...C],addD(g.date,-7),7),ca=sum([...C],g.date,an),ob=sum(O,addD(g.date,-7),7),oa=sum(O,g.date,an);
     const t={...g,stores:[...C],an,cbq:cb.q/7,caq:an?ca.q/an:0,cbp:cb.p/7,cap:an?ca.p/an:0,obq:ob.q/7,oaq:an?oa.q/an:0,nO:O.length};
     t.cChg=t.cbq?t.caq/t.cbq-1:null;t.oChg=t.obq?t.oaq/t.obq-1:null;
+    // 整店：改价的店 vs 其他所有店（引流款看这个：整家店是不是多赚了）
+    const OS=D.stores.map(s=>s.store).filter(s=>!C.has(s)),sb=stSum([...C],addD(g.date,-7),7),sa=stSum([...C],g.date,an),xb=stSum(OS,addD(g.date,-7),7),xa=stSum(OS,g.date,an);
+    t.sbq=sb.q/7;t.saq=an?sa.q/an:0;t.sbp=sb.p/7;t.sap=an?sa.p/an:0;t.sChg=t.sbq?t.saq/t.sbq-1:null;t.xChg=xb.q?(xa.q/an)/(xb.q/7)-1:null;
+    t.lead=!g.up&&g.list[0].to<=LEAD_MAX&&g.sku.startsWith('Li-K');
     if(an<7)t.v='wait';else if(cb.q<7)t.v='small';
+    else if(t.lead){const exp=t.sbp*(t.xChg!=null?1+t.xChg:1);t.v=t.sap>=exp*1.03?'lgood':t.sap<=exp*0.97?'lbad':'same'}
     else{const exp=t.cbp*(t.oChg!=null?1+t.oChg:1);t.v=t.cap>=exp*1.05+0.5?'good':t.cap<=exp*0.95-0.5?'bad':'same'}
     out.push(t);
   }
   return out.sort((a,b)=>a.date<b.date?1:-1).slice(0,10);
 }
 
+/* ============ 🎯 引流款 ============
+   引流款 = Li-K 花色在某家店挂 ₱74.9 或更低（少赚，不亏，用来带流量）
+   候选：在 79 以上跑得出量（近 14 天日均 ≥ 30 码）、近 8 周每周都在卖、最近 4 周没掉太多（≥ 前 4 周的 60%）
+   降价敏感 = 挂 79 档时卖几倍 ÷ 挂 85 档时卖几倍（都和同店同天上架花色的平均比）；越大 = 降价越能放大量 */
+const LEAD_MAX=74.9,CONTAINER_COST=41;   // 装柜后每码成本 ₱41（Ken 2026-12-30）
+function storeTotals(D){   // 每家店每天：总码数、总利润
+  if(D._st)return D._st;const ST={},keep=D.keepFactor,S=D.S;
+  for(const key in D.q){const st=key.split('||')[1];const m=ST[st]||(ST[st]={});
+    for(const d in D.q[key]){const qt=D.q[key][d];if(!qt)continue;const x=m[d]||(m[d]={q:0,p:0});x.q+=qt;
+      const pr=D.priceOn(key,d),od=(D.o[key]&&D.o[key][d])||0;if(pr>0)x.p+=qt*(pr*keep-S.cost_per_yard)-od*S.per_order_fee}}
+  return D._st=ST;
+}
+function leadInfo(D){
+  const S=D.S,keep=D.keepFactor,stores=D.stores.map(s=>s.store),days=[];for(let i=41;i>=0;i--)days.push(addD(D.E,-i));
+  const skus=lino.skus.map(k=>k.sku),band={};   // band[sku]={b79:[n,q,mean],b85:[...]}
+  for(const st of stores)for(const d of days){
+    const lst=[];for(const k of skus){const p=D.priceOn(k+'||'+st,d);if(p>0)lst.push([k,p])}
+    if(lst.length<5)continue;let tot=0;for(const [k] of lst)tot+=(D.q[k+'||'+st]&&D.q[k+'||'+st][d])||0;const mean=tot/lst.length;if(mean<=0)continue;
+    for(const [k,p] of lst){const b=p>=85?'b85':p>=79?'b79':null;if(!b)continue;const x=(band[k]=band[k]||{b79:[0,0,0],b85:[0,0,0]})[b];x[0]++;x[1]+=(D.q[k+'||'+st]&&D.q[k+'||'+st][d])||0;x[2]+=mean}}
+  // 每码运费分摊：Li-K 平均一单几码
+  let lq=0,lo=0;for(const key in D.q)if(key.startsWith('Li-K'))for(const d in D.q[key]){lq+=D.q[key][d];lo+=(D.o[key]&&D.o[key][d])||0}
+  const fee=lo?S.per_order_fee*lo/lq:S.per_order_fee/6;
+  const prof=(p,c)=>p*keep-c-fee;
+  // 每家店现在的引流款
+  const now={};for(const s of D.stores){now[s.store]=lino.skus.filter(k=>k.sku.startsWith('Li-K')&&(lino.prices[k.sku+'||'+s.store]??99)<=LEAD_MAX).map(k=>k.sku)}
+  // 数据够几周就看几周（最多 8 周，最少 4 周）
+  let first=D.E;for(const k in D.skuDay)for(const d in D.skuDay[k])if(d<first)first=d;
+  const NW=Math.max(4,Math.min(8,Math.floor((ddiff(D.E,first)+1)/7))),half=Math.floor(NW/2);
+  const cand=[];
+  for(const k of lino.skus){if(!k.sku.startsWith('Li-K'))continue;const sd=D.skuDay[k.sku]||{};
+    let q14=0;for(let i=0;i<14;i++)q14+=sd[addD(D.E,-i)]||0;const avg=q14/14;if(avg<30)continue;
+    const wk=[];for(let w=0;w<NW;w++){let t=0;for(let i=0;i<7;i++)t+=sd[addD(D.E,-(w*7+i))]||0;wk.push(t)}
+    const weeks=wk.filter(x=>x>0).length,l4=wk.slice(0,half).reduce((a,b)=>a+b,0)/half,p4=wk.slice(half).reduce((a,b)=>a+b,0)/(NW-half);
+    if(weeks<NW||(p4&&l4<p4*0.6))continue;
+    const b=band[k.sku],i79=b&&b.b79[0]>=20&&b.b79[2]?b.b79[1]/b.b79[2]:null,i85=b&&b.b85[0]>=20&&b.b85[2]?b.b85[1]/b.b85[2]:null;
+    const sens=i79!=null&&i85?i79/i85:null;
+    cand.push({sk:k,avg,sens,in:D.stores.filter(s=>now[s.store].includes(k.sku)).map(s=>s.label)});
+  }
+  cand.sort((a,b)=>((b.sens??0)>=1.3)-((a.sens??0)>=1.3)||b.avg-a.avg);
+  // 每家店近 14 天每天卖多少码
+  const ST=storeTotals(D),size={};for(const s of D.stores){let t=0;for(let i=0;i<14;i++){const x=ST[s.store]&&ST[s.store][addD(D.E,-i)];if(x)t+=x.q}size[s.store]=t/14}
+  return {now,cand,size,line:[85.9,79.9,74.9,69.9].map(p=>({p,cur:prof(p,S.cost_per_yard),box:prof(p,CONTAINER_COST)}))};
+}
+function leadHtml(D){
+  const L=leadInfo(D),st=[...D.stores].sort((a,b)=>L.size[b.store]-L.size[a.store]);
+  const skuChip=k=>{const sk=lino.skus.find(x=>x.sku===k)||{sku:k},img=sk.image_thumb||sk.image_src;return `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:8px">${img?`<img src="${esc(img)}" style="width:26px;height:26px;border-radius:5px;object-fit:cover;cursor:zoom-in" onclick="linoZoom('${esc(k)}')">`:''}<b>${esc(k)}</b> ₱${linoFmt(lino.prices[k+'||'+cur])}</span>`};
+  let cur='';
+  const nBig=st.filter(s=>L.size[s.store]>=10).length;   // 每天不到 10 码的小店折起来
+  const storesRow=st.map(s=>{cur=s.store;const n=L.now[s.store];return `<tr><td><b>${esc(s.label)}</b><div class="la-note">${fmt0(L.size[s.store])} 码/天</div></td><td>${n.length?n.map(skuChip).join(''):'<span class="la-note">还没有 · none</span>'}</td></tr>`});
+  const line=L.line.map(x=>`<td class="num${x.p===LEAD_MAX?' la-go up':''}">₱${linoFmt(x.p)}<div class="la-note">现在 ₱${fmt1(x.cur)} · 装柜 ₱${fmt1(x.box)}</div></td>`).join('');
+  const crow=L.cand.map(c=>`<tr><td>${dImg(c.sk)}</td><td class="num">${fmt1(c.avg)} 码</td><td class="num">${c.sens==null?'<span class="la-note">没在两个价位都挂过</span>':`<b>×${fmt1(c.sens)}</b>`}<div class="la-note">${c.sens==null?'':c.sens>=1.3?'降价能放大量 → 适合引流':c.sens>=0.8?'贵一点也照样卖 → 留着当利润款':'挂 85 反而卖得好，多半是店铺不同造成的 → 看不准'}</div></td><td>${c.in.length?'已在 '+c.in.map(esc).join('、')+' 当引流':''}</td></tr>`);
+  return `<div class="sec-title" style="margin-top:14px">🎯 引流款 Traffic SKUs</div>
+    <div class="la-rule">Li-K 花色在一家店挂 ₱${linoFmt(LEAD_MAX)} 或更低 = 这家店的引流款。少赚、不亏，用来带流量。每家店一个、颜色要明显不同（看图挑）。效果看上面「调价试验」里的<b>整店</b>：整家店多赚了才算有效 · One per store, distinct colours; judged by whole-store profit</div>
+    <table class="host-tbl la-dt" style="margin-bottom:10px"><thead><tr><th>每码赚多少 Profit/yd</th>${L.line.map(()=>'<th></th>').join('')}</tr></thead><tbody><tr><td class="la-note">扣佣金和每单 ₱${D.S.per_order_fee}；成本现在 ₱${D.S.cost_per_yard}、装柜 ₱${CONTAINER_COST}</td>${line}</tr></tbody></table>
+    <table class="host-tbl la-dt" style="margin-bottom:10px"><thead><tr><th>店铺 Store（按销量）</th><th>现在的引流款 Current traffic SKU（≤ ₱${linoFmt(LEAD_MAX)}）</th></tr></thead><tbody>${storesRow.slice(0,nBig).join('')}</tbody></table>${nBig<st.length?`<details style="margin:-4px 0 10px"><summary class="la-note">每天不到 10 码的小店 ${st.length-nBig} 家 · small stores</summary><table class="host-tbl la-dt"><tbody>${storesRow.slice(nBig).join('')}</tbody></table></details>`:''}
+    <div class="la-rule">候选：Li-K、近 14 天每天 ≥ 30 码（都在 ₱79 以上卖出来的）、近 8 周每周都在卖、最近一半的周没比前一半掉太多（≥60%）。「降价敏感」= 挂 79 档时的表现 ÷ 挂 85 档时（都和同店同天平均比），×1.3 以上算敏感 · Candidates</div>
+    ${crow.length?`<table class="host-tbl la-dt"><thead><tr><th>花色 SKU</th><th class="num">日均 Yards/day</th><th class="num">降价敏感 Price-sensitive</th><th></th></tr></thead><tbody>${crow.join('')}</tbody></table>`:'<div class="la-empty">暂时没有符合的候选</div>'}`;
+}
 function dImg(sk){
   if(sk.members){const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy">`:''}<div><b>🔗 ${esc(sk.grp)}</b> <span class="la-note">同色组 Same-color group</span><div class="la-note">${sk.members.map(x=>`<a class="host-link" onclick="laOpenDetail('${esc(x.sku)}')">${esc(x.sku)}</a>`).join(' + ')}</div></div></div>`}
   const img=sk.image_thumb||sk.image_src;return `<div class="sku">${img?`<img src="${esc(img)}" loading="lazy" onclick="linoZoom('${esc(sk.sku)}')">`:''}<div><a class="host-link" onclick="laOpenDetail('${esc(sk.sku)}')">${esc(sk.sku)}</a> <button class="lino-del" title="复制 Copy" onclick="linoCopySku('${esc(sk.sku)}',this)">✂️</button></div></div>`}
@@ -611,16 +675,18 @@ function decideHtml(D){
   }
   // ④ 调价试验
   const vtx={wait:t=>`⏳ 进行中，${md(addD(t.date,7))} 出结果 · running`,small:()=>'量太小，看不出来 · too few sales to tell',
-    good:t=>`<span class="la-go up">✅ 有效</span>，可以推广到其他店 · worked`,bad:t=>`<span class="la-go buy">❌ 没用</span>，建议改回 ₱${linoFmt(t.list[0].from)} · revert`,same:()=>'➖ 差不多 · no clear change'};
+    good:t=>`<span class="la-go up">✅ 有效</span>，可以推广到其他店 · worked`,bad:t=>`<span class="la-go buy">❌ 没用</span>，建议改回 ₱${linoFmt(t.list[0].from)} · revert`,same:()=>'➖ 差不多 · no clear change',
+    lgood:()=>`<span class="la-go up">✅ 引流有效</span>：整家店赚得更多 · store profit up`,lbad:t=>`<span class="la-go buy">❌ 引流没用</span>：整家店少赚了，建议改回 ₱${linoFmt(t.list[0].from)}`};
   const pc=x=>x==null?'—':(x>=0?'+':'')+(x*100).toFixed(0)+'%';
   const trows=R.tests.map(t=>`<tr><td>${dImg(lino.skus.find(s=>s.sku===t.sku)||{sku:t.sku})}</td><td>${md(t.date)} ${t.up?'涨价 up':'降价 down'}<div class="la-note">${t.stores.map(lbl).map(esc).join('、')}：₱${linoFmt(t.list[0].from)} → ₱${linoFmt(t.list[0].to)}</div></td>
     <td class="num">${pc(t.cChg)}<div class="la-note">${fmt1(t.cbq)} → ${fmt1(t.caq)} 码/天</div></td><td class="num">${t.nO?pc(t.oChg):'—'}<div class="la-note">${t.nO?t.nO+' 家店':'没有可比的店'}</div></td>
-    <td class="num">${peso(t.cbp)} → ${peso(t.cap)}</td><td>${vtx[t.v](t)}</td></tr>`);
-  const rrows=R.raise.map(it=>{const two=[...it.prices].sort((a,b)=>a.p-b.p).slice(0,2).map(x=>{const up=LADDER.find(v=>v>x.p+0.01);return up?`${esc(x.s.label)} ₱${linoFmt(x.p)} → <b>₱${linoFmt(up)}</b>`:null}).filter(Boolean);
+    <td class="num">${pc(t.sChg)}<div class="la-note">其他店 ${pc(t.xChg)} · 每天赚 ${peso(t.sbp)} → ${peso(t.sap)}</div></td>
+    <td class="num">${peso(t.cbp)} → ${peso(t.cap)}</td><td>${t.lead?'<span class="la-note">🎯 引流 · </span>':''}${vtx[t.v](t)}</td></tr>`);
+  const rrows=R.raise.map(it=>{const two=[...it.prices].sort((a,b)=>a.p-b.p).slice(0,2).map(x=>{const up=LADDER.find(v=>v>x.p+1);return up?`${esc(x.s.label)} ₱${linoFmt(x.p)} → <b>₱${linoFmt(up)}</b>`:null}).filter(Boolean);
     return two.length?`<tr><td>${dImg(it.sk)}</td><td class="num">${fmt1(it.avg)} 码</td><td class="num">${dayTxt(it.cover)}</td><td><span class="la-go up">试涨 Try up</span>：${two.join('、')}</td></tr>`:''}).filter(Boolean);
-  h+=sec(`④ 调价试验 Price tests`,`价格表一改价就自动对比：改了价的店 vs 没改的店，各看前后 7 天。值不值看「改价店每天赚多少」，已经扣掉了整体变化 · Changed stores vs unchanged, 7 days before / after`,
-    (trows.length?tbl([['花色 SKU'],['改价 Change'],['改价店销量 Changed',1],['其他店销量 Others',1],['改价店每天赚 Profit/day',1],['结果 Result']],trows):'<div class="la-empty">最近 20 天没有改价 · No price changes in 20 days</div>')
-    +(rrows.length?`<div class="sec-title" style="margin-top:14px">可以试涨价 Worth trying a higher price</div><div class="la-rule">每天卖 3 码以上、库存够卖 ${R.tgt} 天以上、14 天内没调过价。先在最便宜的 1～2 家店涨一档，7 天后这里会出结果 · Raise 1–2 cheapest stores one tier first</div>${tbl([['花色 SKU'],['日均 Yards/day',1],['还够卖 Lasts',1],['建议 Do']],rrows)}`:''),'');
+  h+=sec(`④ 调价试验 Price tests`,`价格表一改价就自动对比：改了价的店 vs 没改的店，各看前后 7 天。值不值看「改价店每天赚多少」，已经扣掉了整体变化；🎯 引流（Li-K 降到 ₱74.9 或更低）看「整店」每天赚多少 · Changed stores vs unchanged, 7 days before / after; traffic SKUs judged by whole-store profit`,
+    (trows.length?tbl([['花色 SKU'],['改价 Change'],['改价店销量 Changed',1],['其他店销量 Others',1],['整店 Whole store',1],['改价店这个花色每天赚 Profit/day',1],['结果 Result']],trows):'<div class="la-empty">最近 20 天没有改价 · No price changes in 20 days</div>')
+    +(rrows.length?`<div class="sec-title" style="margin-top:14px">可以试涨价 Worth trying a higher price</div><div class="la-rule">每天卖 3 码以上、库存够卖 ${R.tgt} 天以上、14 天内没调过价。先在最便宜的 1～2 家店涨一档，7 天后这里会出结果 · Raise 1–2 cheapest stores one tier first</div>${tbl([['花色 SKU'],['日均 Yards/day',1],['还够卖 Lasts',1],['建议 Do']],rrows)}`:'')+leadHtml(D),'');
   // 已订 / 不再进
   const ex=[];
   if(R.muted.length)ex.push(`✓ 已订货，${MUTE_DAYS} 天内不提醒 Ordered：`+R.muted.map(it=>`<b>${esc(it.sk.grp?'🔗 '+it.sk.grp:it.sk.sku)}</b>（${md(new Date(new Date(it.sk.ordered_at).getTime()+8*3600000).toISOString().slice(0,10))} 订）<button class="la-sbtn" onclick="laMark('${esc(it.sk.sku)}','unorder')">撤销 Undo</button>`).join('　'));
